@@ -26,16 +26,44 @@ function isDeployedRuntime(): boolean {
 function originFromEnvUrl(value: string | undefined): string | undefined {
   if (!value?.trim()) return undefined
   try {
-    return stripTrailingSlash(new URL(value.trim()).origin)
+    const raw = value.trim()
+    return stripTrailingSlash(new URL(raw.includes('://') ? raw : `https://${raw}`).origin)
   } catch {
     return undefined
   }
 }
 
+export function isVercelDeploymentOrigin(originOrUrl: string): boolean {
+  try {
+    const host = originOrUrl.startsWith('http')
+      ? new URL(originOrUrl).host
+      : originOrUrl
+    return host.endsWith('.vercel.app')
+  } catch {
+    return false
+  }
+}
+
 function vercelOrigin(): string | undefined {
+  const production = originFromEnvUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL)
+  if (production) return production
   const host = process.env.VERCEL_URL?.trim()
   if (!host) return undefined
-  return `https://${host}`
+  return originFromEnvUrl(`https://${host}`)
+}
+
+/** Public site origin from the incoming request (custom domain), not the *.vercel.app deployment host. */
+export function originFromRequestHeaders(headers: Headers, fallbackOrigin?: string): string {
+  const forwardedHost = headers.get('x-forwarded-host') ?? headers.get('host')
+  const proto = (headers.get('x-forwarded-proto') ?? 'https').split(',')[0].trim()
+  if (forwardedHost) {
+    const host = forwardedHost.split(',')[0].trim()
+    if (host) {
+      const fromRequest = stripTrailingSlash(`${proto}://${host}`)
+      if (!isVercelDeploymentOrigin(fromRequest)) return fromRequest
+    }
+  }
+  return resolveAppOrigin({ headers, fallbackOrigin })
 }
 
 /**
@@ -75,7 +103,7 @@ export function resolveAppOrigin(options?: {
     }
   }
 
-  if (authEnv && (!deployed || !isLocalhostOrigin(authEnv))) {
+  if (authEnv && (!deployed || (!isLocalhostOrigin(authEnv) && !isVercelDeploymentOrigin(authEnv)))) {
     return authEnv
   }
 
@@ -113,7 +141,10 @@ export function sanitizeAuthEnvironment(): void {
 
   if (explicit && (!deployed || !isLocalhostOrigin(explicit))) {
     canonical = explicit
-  } else if (authOrigin && (!deployed || !isLocalhostOrigin(authOrigin))) {
+  } else if (
+    authOrigin &&
+    (!deployed || (!isLocalhostOrigin(authOrigin) && !isVercelDeploymentOrigin(authOrigin)))
+  ) {
     canonical = authOrigin
   } else if (deployed) {
     canonical = vercelOrigin()
