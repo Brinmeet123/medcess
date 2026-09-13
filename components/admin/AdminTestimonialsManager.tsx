@@ -4,18 +4,23 @@ import { useMemo, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  Ban,
+  Check,
   Eye,
   EyeOff,
   Pencil,
   Plus,
   Star,
   Trash2,
+  UserRound,
   X,
 } from 'lucide-react'
 import {
   TESTIMONIAL_LEVEL_SUGGESTIONS,
   formatTestimonialRole,
+  formatTestimonialStatus,
   type AdminTestimonial,
+  type TestimonialStatus,
 } from '@/lib/testimonials'
 
 type Props = {
@@ -31,7 +36,10 @@ type FormState = {
   photoUrl: string | null
   rating: string
   visible: boolean
+  anonymous: boolean
 }
+
+type TabId = TestimonialStatus | 'all'
 
 const emptyForm = (): FormState => ({
   name: '',
@@ -42,6 +50,7 @@ const emptyForm = (): FormState => ({
   photoUrl: null,
   rating: '',
   visible: true,
+  anonymous: false,
 })
 
 function formFromRow(row: AdminTestimonial): FormState {
@@ -54,7 +63,27 @@ function formFromRow(row: AdminTestimonial): FormState {
     photoUrl: row.photoUrl,
     rating: row.rating != null ? String(row.rating) : '',
     visible: row.visible,
+    anonymous: row.anonymous,
   }
+}
+
+function statusBadgeClass(status: TestimonialStatus): string {
+  if (status === 'pending') {
+    return 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
+  }
+  if (status === 'rejected') {
+    return 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200'
+  }
+  return 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+}
+
+function submitterLabel(row: AdminTestimonial): string {
+  if (!row.submitter) return 'Created by admin'
+  const handle = row.submitter.username ? `@${row.submitter.username}` : row.submitter.name || 'user'
+  const name = row.submitter.name?.trim()
+  const email = row.submitter.email
+  if (name && name !== handle) return `Submitted by ${name} (${handle} · ${email})`
+  return `Submitted by ${handle} · ${email}`
 }
 
 const MAX_PHOTO_BYTES = 350_000
@@ -85,11 +114,35 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<TabId>(() =>
+    initialRows.some((r) => r.status === 'pending') ? 'pending' : 'approved'
+  )
 
   const sorted = useMemo(
     () => [...rows].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
     [rows]
   )
+
+  const counts = useMemo(() => {
+    return {
+      pending: rows.filter((r) => r.status === 'pending').length,
+      approved: rows.filter((r) => r.status === 'approved').length,
+      rejected: rows.filter((r) => r.status === 'rejected').length,
+      all: rows.length,
+      visible: rows.filter((r) => r.visible && r.status === 'approved').length,
+    }
+  }, [rows])
+
+  const displayed = useMemo(() => {
+    const list = tab === 'all' ? sorted : sorted.filter((r) => r.status === tab)
+    if (tab === 'pending' || tab === 'rejected') {
+      return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    }
+    return list
+  }, [sorted, tab])
+
+  const editingRow = editingId ? rows.find((r) => r.id === editingId) : undefined
+  const editingIsPending = editingRow?.status === 'pending'
 
   function openCreate() {
     setEditingId(null)
@@ -124,16 +177,20 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
       photoUrl: form.photoUrl,
       rating: ratingNum != null && !Number.isNaN(ratingNum) ? ratingNum : null,
       visible: form.visible,
+      anonymous: form.anonymous,
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent, options?: { approve?: boolean }) {
     e.preventDefault()
     setSaving(true)
     setError(null)
     setMessage(null)
     try {
-      const body = payloadFromForm()
+      const body = {
+        ...payloadFromForm(),
+        ...(options?.approve ? { status: 'approved' as const, visible: true } : {}),
+      }
       if (editingId) {
         const res = await fetch(`/api/admin/testimonials/${editingId}`, {
           method: 'PATCH',
@@ -146,7 +203,7 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
           return
         }
         setRows((prev) => prev.map((r) => (r.id === editingId ? data.row : r)))
-        setMessage('Testimonial updated.')
+        setMessage(options?.approve ? 'Testimonial approved and published.' : 'Testimonial updated.')
       } else {
         const res = await fetch('/api/admin/testimonials', {
           method: 'POST',
@@ -180,10 +237,15 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
       return
     }
     setRows((prev) => prev.filter((r) => r.id !== id))
+    if (editingId === id) closeForm()
     setMessage('Testimonial deleted.')
   }
 
   async function toggleVisible(row: AdminTestimonial) {
+    if (row.status !== 'approved') {
+      setError('Only approved testimonials can be shown on the homepage. Approve it first.')
+      return
+    }
     setError(null)
     const res = await fetch(`/api/admin/testimonials/${row.id}`, {
       method: 'PATCH',
@@ -198,6 +260,41 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
     setRows((prev) => prev.map((r) => (r.id === row.id ? data.row : r)))
   }
 
+  async function toggleAnonymous(row: AdminTestimonial) {
+    setError(null)
+    const res = await fetch(`/api/admin/testimonials/${row.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ anonymous: !row.anonymous }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      setError(typeof data.error === 'string' ? data.error : 'Could not update anonymous setting.')
+      return
+    }
+    setRows((prev) => prev.map((r) => (r.id === row.id ? data.row : r)))
+  }
+
+  async function setStatus(row: AdminTestimonial, status: 'approved' | 'rejected') {
+    if (status === 'rejected' && !window.confirm('Reject this testimonial? It will not appear on the homepage.')) {
+      return
+    }
+    setError(null)
+    setMessage(null)
+    const res = await fetch(`/api/admin/testimonials/${row.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, visible: status === 'approved' }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      setError(typeof data.error === 'string' ? data.error : 'Could not update status.')
+      return
+    }
+    setRows((prev) => prev.map((r) => (r.id === row.id ? data.row : r)))
+    setMessage(status === 'approved' ? 'Testimonial approved.' : 'Testimonial rejected.')
+  }
+
   async function move(id: string, direction: -1 | 1) {
     const ordered = sorted.map((r) => r.id)
     const idx = ordered.indexOf(id)
@@ -207,7 +304,6 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
     const next = [...ordered]
     ;[next[idx], next[target]] = [next[target], next[idx]]
 
-    // Optimistic UI
     setRows((prev) =>
       prev.map((r) => {
         const sortOrder = next.indexOf(r.id)
@@ -242,19 +338,54 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
     }
   }
 
+  const tabs: { id: TabId; label: string; count: number }[] = [
+    { id: 'pending', label: 'Pending approval', count: counts.pending },
+    { id: 'approved', label: 'Approved', count: counts.approved },
+    { id: 'rejected', label: 'Rejected', count: counts.rejected },
+    { id: 'all', label: 'All', count: counts.all },
+  ]
+
+  const emptyCopy =
+    tab === 'pending'
+      ? 'No testimonials waiting for review.'
+      : tab === 'approved'
+        ? 'No approved testimonials yet.'
+        : tab === 'rejected'
+          ? 'No rejected testimonials.'
+          : 'No testimonials yet. Add one to show it on the homepage.'
+
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
           <p className="text-sm text-slate-600 dark:text-[#94a3b8]">
-            {rows.length} testimonial{rows.length === 1 ? '' : 's'} ·{' '}
-            {rows.filter((r) => r.visible).length} visible on homepage
+            {counts.pending} pending · {counts.visible} live on homepage · {counts.all} total
           </p>
         </div>
         <button type="button" onClick={openCreate} className="medcess-btn-primary !px-4 !py-2.5 text-sm gap-2">
           <Plus className="h-4 w-4" />
           Add testimonial
         </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-6" role="tablist" aria-label="Testimonial status">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={`btn-press rounded-xl px-3 py-2 text-sm font-medium border ${
+              tab === item.id
+                ? 'border-primary-300 bg-primary-50 text-primary-800 dark:border-primary-500/50 dark:bg-primary-950/40 dark:text-primary-200'
+                : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-medcess-dark-border dark:text-[#94a3b8] dark:hover:bg-medcess-dark-muted'
+            }`}
+          >
+            {item.label}
+            <span className="ml-1.5 tabular-nums text-xs opacity-80">{item.count}</span>
+          </button>
+        ))}
       </div>
 
       {message ? (
@@ -283,7 +414,10 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
               <X className="h-5 w-5" />
             </button>
           </div>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {editingRow?.submitter ? (
+            <p className="text-sm text-slate-600 dark:text-[#94a3b8] mb-4">{submitterLabel(editingRow)}</p>
+          ) : null}
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
               <label className="block text-sm">
                 <span className="font-medium text-slate-700 dark:text-[#CBD5E1]">Name *</span>
@@ -316,13 +450,12 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
             <div className="grid sm:grid-cols-2 gap-4">
               <label className="block text-sm">
                 <span className="font-medium text-slate-700 dark:text-[#CBD5E1]">
-                  School / organization *
+                  School / organization
                 </span>
                 <input
                   className="medcess-input mt-1"
                   value={form.organization}
                   onChange={(e) => setForm((f) => ({ ...f, organization: e.target.value }))}
-                  required
                   maxLength={200}
                   placeholder="e.g. Rutgers New Jersey Medical School"
                 />
@@ -400,6 +533,20 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
                 <p className="text-xs text-slate-500 mt-1">Optional. Max 350 KB.</p>
               </div>
             </div>
+            <label className="inline-flex items-start gap-2 text-sm font-medium text-slate-700 dark:text-[#CBD5E1]">
+              <input
+                type="checkbox"
+                checked={form.anonymous}
+                onChange={(e) => setForm((f) => ({ ...f, anonymous: e.target.checked }))}
+                className="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-400"
+              />
+              <span>
+                Display as anonymous
+                <span className="block font-normal text-xs text-slate-500 dark:text-[#94a3b8] mt-0.5">
+                  Homepage shows Anonymous and hides the profile photo. You still see the real name here.
+                </span>
+              </span>
+            </label>
             <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-[#CBD5E1]">
               <input
                 type="checkbox"
@@ -409,10 +556,28 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
               />
               Visible on homepage
             </label>
+            <p className="text-xs text-slate-500 -mt-2">
+              Pending testimonials stay hidden until you approve them, even if this box is checked.
+            </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <button type="submit" disabled={saving} className="medcess-btn-primary !px-5 !py-2.5 text-sm">
                 {saving ? 'Saving…' : editingId ? 'Save changes' : 'Add testimonial'}
               </button>
+              {editingIsPending ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={(e) => {
+                    const nativeForm = (e.currentTarget as HTMLButtonElement).form
+                    if (nativeForm && !nativeForm.reportValidity()) return
+                    void handleSubmit(e, { approve: true })
+                  }}
+                  className="medcess-btn-primary !px-5 !py-2.5 text-sm gap-1.5"
+                >
+                  <Check className="h-4 w-4" />
+                  Save and approve
+                </button>
+              ) : null}
               <button type="button" onClick={closeForm} className="medcess-btn-secondary !px-5 !py-2.5 text-sm">
                 Cancel
               </button>
@@ -421,13 +586,11 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
         </div>
       ) : null}
 
-      {sorted.length === 0 ? (
-        <div className="medcess-card p-10 text-center text-slate-600 dark:text-[#94a3b8]">
-          No testimonials yet. Add one to show it on the homepage.
-        </div>
+      {displayed.length === 0 ? (
+        <div className="medcess-card p-10 text-center text-slate-600 dark:text-[#94a3b8]">{emptyCopy}</div>
       ) : (
         <ul className="space-y-3">
-          {sorted.map((row, i) => (
+          {displayed.map((row) => (
             <li key={row.id} className="medcess-card p-4 sm:p-5">
               <div className="flex flex-col lg:flex-row lg:items-start gap-4">
                 <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -457,17 +620,33 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
                         </span>
                       ) : null}
                       <span
-                        className={`text-[11px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md ${
-                          row.visible
-                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-                            : 'bg-slate-100 text-slate-600 dark:bg-medcess-dark-muted dark:text-[#94a3b8]'
-                        }`}
+                        className={`text-[11px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md ${statusBadgeClass(row.status)}`}
                       >
-                        {row.visible ? 'Visible' : 'Hidden'}
+                        {formatTestimonialStatus(row.status)}
                       </span>
+                      {row.anonymous ? (
+                        <span className="text-[11px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 dark:bg-medcess-dark-muted dark:text-[#94a3b8]">
+                          Anonymous
+                        </span>
+                      ) : null}
+                      {row.status === 'approved' ? (
+                        <span
+                          className={`text-[11px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md ${
+                            row.visible
+                              ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                              : 'bg-slate-100 text-slate-600 dark:bg-medcess-dark-muted dark:text-[#94a3b8]'
+                          }`}
+                        >
+                          {row.visible ? 'Live' : 'Hidden'}
+                        </span>
+                      ) : null}
                     </div>
-                    <p className="text-sm text-slate-600 dark:text-[#94a3b8] mb-2">
+                    <p className="text-sm text-slate-600 dark:text-[#94a3b8] mb-1">
                       {formatTestimonialRole(row.level, row.organization, row.specialty)}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-[#64748b] mb-2">
+                      {submitterLabel(row)}
+                      {row.anonymous ? ' · homepage shows Anonymous' : ''}
                     </p>
                     <p className="text-sm text-slate-700 dark:text-[#CBD5E1] whitespace-pre-wrap line-clamp-4">
                       {row.text}
@@ -475,34 +654,86 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {row.status === 'pending' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void setStatus(row, 'approved')}
+                        className="btn-press inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-900/50 dark:text-emerald-200 dark:hover:bg-emerald-950/30"
+                        title="Approve"
+                      >
+                        <Check className="h-4 w-4" />
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void setStatus(row, 'rejected')}
+                        className="btn-press inline-flex items-center gap-1 rounded-lg border border-amber-200 px-2.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-900/50 dark:text-amber-200 dark:hover:bg-amber-950/30"
+                        title="Reject"
+                      >
+                        <Ban className="h-4 w-4" />
+                        Reject
+                      </button>
+                    </>
+                  ) : null}
+                  {row.status === 'rejected' ? (
+                    <button
+                      type="button"
+                      onClick={() => void setStatus(row, 'approved')}
+                      className="btn-press inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-2.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-900/50 dark:text-emerald-200 dark:hover:bg-emerald-950/30"
+                      title="Approve"
+                    >
+                      <Check className="h-4 w-4" />
+                      Approve
+                    </button>
+                  ) : null}
+                  {tab === 'all' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void move(row.id, -1)}
+                        disabled={sorted[0]?.id === row.id}
+                        className="btn-press p-2 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:border-medcess-dark-border dark:hover:bg-medcess-dark-muted"
+                        aria-label="Move up"
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void move(row.id, 1)}
+                        disabled={sorted[sorted.length - 1]?.id === row.id}
+                        className="btn-press p-2 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:border-medcess-dark-border dark:hover:bg-medcess-dark-muted"
+                        aria-label="Move down"
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </button>
+                    </>
+                  ) : null}
+                  {row.status === 'approved' ? (
+                    <button
+                      type="button"
+                      onClick={() => void toggleVisible(row)}
+                      className="btn-press p-2 rounded-lg border border-slate-200 hover:bg-slate-50 dark:border-medcess-dark-border dark:hover:bg-medcess-dark-muted"
+                      aria-label={row.visible ? 'Hide on homepage' : 'Show on homepage'}
+                      title={row.visible ? 'Hide on homepage' : 'Show on homepage'}
+                    >
+                      {row.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
-                    onClick={() => move(row.id, -1)}
-                    disabled={i === 0}
-                    className="btn-press p-2 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:border-medcess-dark-border dark:hover:bg-medcess-dark-muted"
-                    aria-label="Move up"
-                    title="Move up"
+                    onClick={() => void toggleAnonymous(row)}
+                    className={`btn-press p-2 rounded-lg border hover:bg-slate-50 dark:hover:bg-medcess-dark-muted ${
+                      row.anonymous
+                        ? 'border-primary-300 text-primary-700 dark:border-primary-500/50 dark:text-primary-300'
+                        : 'border-slate-200 dark:border-medcess-dark-border'
+                    }`}
+                    aria-label={row.anonymous ? 'Show name on homepage' : 'Display as anonymous on homepage'}
+                    title={row.anonymous ? 'Show name on homepage' : 'Display as anonymous on homepage'}
                   >
-                    <ArrowUp className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => move(row.id, 1)}
-                    disabled={i === sorted.length - 1}
-                    className="btn-press p-2 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:border-medcess-dark-border dark:hover:bg-medcess-dark-muted"
-                    aria-label="Move down"
-                    title="Move down"
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleVisible(row)}
-                    className="btn-press p-2 rounded-lg border border-slate-200 hover:bg-slate-50 dark:border-medcess-dark-border dark:hover:bg-medcess-dark-muted"
-                    aria-label={row.visible ? 'Hide on homepage' : 'Show on homepage'}
-                    title={row.visible ? 'Hide on homepage' : 'Show on homepage'}
-                  >
-                    {row.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    <UserRound className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
@@ -515,7 +746,7 @@ export default function AdminTestimonialsManager({ initialRows }: Props) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(row.id)}
+                    onClick={() => void handleDelete(row.id)}
                     className="btn-press p-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-950/30"
                     aria-label="Delete"
                     title="Delete"

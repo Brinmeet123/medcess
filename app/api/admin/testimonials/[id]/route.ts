@@ -2,13 +2,11 @@ import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/adminAuth'
 import {
   deleteTestimonial,
-  testimonialInputSchema,
+  testimonialAdminPatchSchema,
   updateTestimonial,
 } from '@/lib/testimonials'
 
 export const dynamic = 'force-dynamic'
-
-const patchSchema = testimonialInputSchema.partial()
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   const gate = await requireAdmin()
@@ -26,7 +24,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
-  const parsed = patchSchema.safeParse(body)
+  const parsed = testimonialAdminPatchSchema.safeParse(body)
   if (!parsed.success) {
     const msg =
       Object.values(parsed.error.flatten().fieldErrors)

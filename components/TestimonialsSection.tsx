@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Quote, Star } from 'lucide-react'
 import { formatTestimonialRole, type PublicTestimonial } from '@/lib/testimonials'
+import SubmitTestimonialForm from '@/components/SubmitTestimonialForm'
 
 type Props = {
   testimonials: PublicTestimonial[]
@@ -99,14 +100,13 @@ export default function TestimonialsSection({ testimonials }: Props) {
     [pageCount]
   )
 
-  if (testimonials.length === 0) return null
-
   const start = safeIndex * perPage
   const visible = testimonials.slice(start, start + perPage)
   const useCarousel = testimonials.length > perPage
+  const hasPublic = testimonials.length > 0
 
   return (
-    <section className="py-14 px-4 sm:px-6 lg:px-8 bg-white dark:bg-[#020817]">
+    <section id="testimonials" className="scroll-mt-20 py-14 px-4 sm:px-6 lg:px-8 bg-white dark:bg-[#020817]">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-10 animate-fade-in">
           <p className="medcess-section-label mb-2">Testimonials</p>
@@ -115,6 +115,13 @@ export default function TestimonialsSection({ testimonials }: Props) {
           </h2>
         </div>
 
+        {!hasPublic ? (
+          <p className="text-center text-slate-600 dark:text-[#94a3b8] mb-2 max-w-xl mx-auto">
+            Be the first to share how Medcess is helping you learn clinical reasoning.
+          </p>
+        ) : null}
+
+        {hasPublic ? (
         <div
           className="relative"
           onTouchStart={(e) => {
@@ -177,6 +184,9 @@ export default function TestimonialsSection({ testimonials }: Props) {
             </div>
           ) : null}
         </div>
+        ) : null}
+
+        <SubmitTestimonialForm />
       </div>
     </section>
   )
