@@ -33,7 +33,7 @@ The GitHub Pages demo uses mock responses (no server). For **real AI**, deploy t
 
 ### Prerequisites
 
-- **Node.js 20+** and npm 9+ (specified in `package.json` engines)
+- **Node.js 24** and npm 9+ (specified in `package.json` engines)
 - **PostgreSQL** for auth and saved progress (see `.env.example`; Supabase/Neon work well)
 - **[OpenAI API key](https://platform.openai.com/api-keys)** for real AI locally (or set `DEMO_MODE=true` for mocks)
 
@@ -205,7 +205,7 @@ npm start
 - **Build Command:** `npm run build` (default)
 - **Output Directory:** `.next` (default)
 - **Install Command:** `npm install` (default)
-- **Node.js Version:** 20.x (specified in package.json)
+- **Node.js Version:** 24.x (specified in package.json)
 
 **For real AI on Vercel:** set `OPENAI_API_KEY` for Production (and Preview if needed). Run `npm run db:deploy` when you ship schema changes (not during `next build`).
 

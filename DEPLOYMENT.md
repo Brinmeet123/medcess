@@ -5,7 +5,7 @@ This guide covers deploying **Medcess** using GitHub Actions.
 ## Prerequisites
 
 - GitHub repository set up
-- Node.js 20+ installed locally (for testing)
+- Node.js 24 installed locally (for testing)
 - **OpenAI API key** configured (or `DEMO_MODE=true` for mocks only)
 - **PostgreSQL** for auth/progress when not using static export
 

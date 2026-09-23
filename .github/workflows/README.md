@@ -74,5 +74,5 @@ The following environment variables can be set as GitHub Secrets:
 
 - The CI workflow runs on every push/PR to ensure code quality
 - Docker builds use multi-stage builds for optimized images
-- All workflows use Node.js 20 and npm ci for consistent builds
+- All workflows use Node.js 24 and npm ci for consistent builds
 
