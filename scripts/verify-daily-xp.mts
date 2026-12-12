@@ -35,7 +35,7 @@ describe('xp', () => {
     assert.equal(fullCaseXp(100), 60)
   })
 
-  it('sets practice levels at 0, 40, 160, and 300', () => {
+  it('preserves the first four milestones and keeps leveling past 300 XP', () => {
     assert.equal(levelMeter(0).level, 1)
     assert.equal(levelMeter(0).earnedInLevel, 0)
     assert.equal(levelMeter(0).levelSpan, 40)
@@ -43,8 +43,6 @@ describe('xp', () => {
     assert.equal(levelMeter(100).earnedInLevel, 60)
     assert.equal(levelMeter(100).levelSpan, 120)
     assert.equal(levelMeter(160).earnedInLevel, 0)
-    assert.equal(levelMeter(300).maxLevel, true)
-    assert.equal(levelMeter(300).levelSpan, null)
     assert.equal(practiceProgress(0).level, 1)
     assert.equal(practiceProgress(39).level, 1)
     assert.equal(practiceProgress(40).level, 2)
@@ -54,10 +52,26 @@ describe('xp', () => {
     assert.deepEqual(practiceProgress(300), {
       level: 4,
       lifetimeXp: 300,
-      nextLevelAt: null,
-      xpToNext: null,
+      nextLevelAt: 460,
+      xpToNext: 160,
     })
-    assert.equal(practiceProgress(1000).xpToNext, null)
+    assert.equal(levelMeter(380).percent, 50)
+    assert.equal(practiceProgress(459).xpToNext, 1)
+    assert.deepEqual(levelMeter(460), {
+      level: 5,
+      lifetimeXp: 460,
+      nextLevelAt: 620,
+      xpToNext: 160,
+      earnedInLevel: 0,
+      levelSpan: 160,
+      percent: 0,
+    })
+    assert.deepEqual(practiceProgress(1000), {
+      level: 8,
+      lifetimeXp: 1000,
+      nextLevelAt: 1100,
+      xpToNext: 100,
+    })
   })
 
   it('counts a daily finish once and ignores the solve bonus', () => {

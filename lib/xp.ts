@@ -9,8 +9,8 @@
  * Daily Case, once per UTC day: 10 XP for finishing and 10 XP for solving.
  * Finishing means solved, five wrong guesses, or give-up. Solving is a correct guess.
  *
- * Practice levels: 1 at 0 XP, 2 at 40, 3 at 160, 4 at 300. Level 4 is the top
- * milestone defined here.
+ * Practice levels: 1 at 0 XP, 2 at 40, 3 at 160, and 4 at 300. Every level
+ * after Level 4 takes another 160 XP.
  *
  * The weekly goal counts distinct completed activities in the current UTC week
  * (see lib/calendar.ts): a first full-case completion, or a finished Daily Case.
@@ -33,11 +33,13 @@ export const PRACTICE_LEVELS = [
   { level: 4, minXp: 300 },
 ] as const
 
+const XP_PER_LEVEL_AFTER_MILESTONES = 160
+
 export type PracticeProgress = {
   level: number
   lifetimeXp: number
-  nextLevelAt: number | null
-  xpToNext: number | null
+  nextLevelAt: number
+  xpToNext: number
 }
 
 export function rubricBonusXp(score: number): number {
@@ -66,40 +68,52 @@ export function dailySolveActivityKey(puzzleDate: string): string {
   return `daily:${puzzleDate}:solve`
 }
 
-export function practiceProgress(lifetimeXp: number): PracticeProgress {
-  const xp = Math.max(0, Math.floor(lifetimeXp))
-  let current: (typeof PRACTICE_LEVELS)[number] = PRACTICE_LEVELS[0]
-  for (const step of PRACTICE_LEVELS) {
-    if (xp >= step.minXp) current = step
+function resolveLevel(lifetimeXp: number) {
+  const xp = Number.isFinite(lifetimeXp) ? Math.max(0, Math.floor(lifetimeXp)) : 0
+
+  for (let index = 1; index < PRACTICE_LEVELS.length; index++) {
+    const nextLevelAt = PRACTICE_LEVELS[index].minXp
+    if (xp < nextLevelAt) {
+      const { level, minXp } = PRACTICE_LEVELS[index - 1]
+      return { xp, level, minXp, nextLevelAt }
+    }
   }
-  const next = PRACTICE_LEVELS.find((step) => step.level === current.level + 1) ?? null
+
+  const lastMilestone = PRACTICE_LEVELS[PRACTICE_LEVELS.length - 1]
+  const levelsAfterMilestone = Math.floor((xp - lastMilestone.minXp) / XP_PER_LEVEL_AFTER_MILESTONES)
+  const minXp = lastMilestone.minXp + levelsAfterMilestone * XP_PER_LEVEL_AFTER_MILESTONES
   return {
-    level: current.level,
-    lifetimeXp: xp,
-    nextLevelAt: next ? next.minXp : null,
-    xpToNext: next ? Math.max(0, next.minXp - xp) : null,
+    xp,
+    level: lastMilestone.level + levelsAfterMilestone,
+    minXp,
+    nextLevelAt: minXp + XP_PER_LEVEL_AFTER_MILESTONES,
   }
+}
+
+export function practiceProgress(lifetimeXp: number): PracticeProgress {
+  const { xp, level, nextLevelAt } = resolveLevel(lifetimeXp)
+  return { level, lifetimeXp: xp, nextLevelAt, xpToNext: nextLevelAt - xp }
 }
 
 /** Fill within the current level. At 100 XP, Level 2 spans 40–160, so the bar is 60/120. */
 export type LevelMeter = PracticeProgress & {
   earnedInLevel: number
-  levelSpan: number | null
+  levelSpan: number
   percent: number
-  maxLevel: boolean
 }
 
 export function levelMeter(lifetimeXp: number): LevelMeter {
-  const progress = practiceProgress(lifetimeXp)
-  const current = PRACTICE_LEVELS.find((step) => step.level === progress.level) ?? PRACTICE_LEVELS[0]
-  const earnedInLevel = progress.lifetimeXp - current.minXp
-  const levelSpan = progress.nextLevelAt === null ? null : progress.nextLevelAt - current.minXp
+  const { xp, level, minXp, nextLevelAt } = resolveLevel(lifetimeXp)
+  const earnedInLevel = xp - minXp
+  const levelSpan = nextLevelAt - minXp
   return {
-    ...progress,
+    level,
+    lifetimeXp: xp,
+    nextLevelAt,
+    xpToNext: nextLevelAt - xp,
     earnedInLevel,
     levelSpan,
-    percent: levelSpan === null || levelSpan <= 0 ? 100 : Math.min(100, (earnedInLevel / levelSpan) * 100),
-    maxLevel: levelSpan === null,
+    percent: (earnedInLevel / levelSpan) * 100,
   }
 }
 

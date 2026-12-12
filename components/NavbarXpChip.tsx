@@ -109,9 +109,7 @@ export default function NavbarXpChip() {
   }
 
   const meter = levelMeter(display.progress.lifetimeXp)
-  const label = meter.maxLevel
-    ? `Level ${meter.level}, max level, ${meter.lifetimeXp} total XP`
-    : `Level ${meter.level}, ${meter.earnedInLevel} of ${meter.levelSpan} XP toward level ${meter.level + 1}, ${meter.lifetimeXp} total XP`
+  const label = `Level ${meter.level}, ${meter.earnedInLevel} of ${meter.levelSpan} XP toward level ${meter.level + 1}, ${meter.lifetimeXp} total XP`
 
   return (
     <Link
@@ -120,18 +118,18 @@ export default function NavbarXpChip() {
       className="inline-flex h-9 max-w-[9.5rem] items-center gap-1.5 rounded-full border border-primary-200 bg-white px-1.5 text-primary-900 shadow-sm hover:bg-primary-50 sm:max-w-none sm:gap-2 sm:px-2 dark:border-primary-400/40 dark:bg-medcess-dark-card dark:text-primary-50 dark:hover:bg-medcess-dark-muted"
     >
       <Zap className="size-3.5 shrink-0 fill-current text-primary-700 dark:text-primary-300" aria-hidden="true" />
-      <span className="text-xs font-black leading-none sm:hidden">{meter.maxLevel ? 'Max' : `Lv ${meter.level}`}</span>
+      <span className="text-xs font-black leading-none sm:hidden">Lv {meter.level}</span>
       <span className="hidden text-xs font-black leading-none sm:inline">
-        {meter.maxLevel ? 'Max level' : `Level ${meter.level}`}
+        Level {meter.level}
       </span>
       <span
         className="h-1.5 w-8 overflow-hidden rounded-full bg-primary-200 sm:w-14 dark:bg-primary-900"
         role="progressbar"
-        aria-label={meter.maxLevel ? 'Max level' : `Progress to level ${meter.level + 1}`}
+        aria-label={`Progress to level ${meter.level + 1}`}
         aria-valuemin={0}
-        aria-valuemax={meter.levelSpan ?? 1}
-        aria-valuenow={meter.maxLevel ? 1 : meter.earnedInLevel}
-        aria-valuetext={meter.maxLevel ? 'Max level' : `${meter.earnedInLevel} of ${meter.levelSpan} XP`}
+        aria-valuemax={meter.levelSpan}
+        aria-valuenow={meter.earnedInLevel}
+        aria-valuetext={`${meter.earnedInLevel} of ${meter.levelSpan} XP`}
       >
         <span className="block h-full rounded-full bg-primary-600 dark:bg-primary-400" style={{ width: `${meter.percent}%` }} />
       </span>

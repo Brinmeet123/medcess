@@ -16,7 +16,7 @@ export default function PracticeXpProgress({ lifetimeXp }: Props) {
             <Zap aria-hidden="true" className="h-5 w-5 fill-current" />
           </span>
           <p className="medcess-display text-xl text-primary-900 dark:text-primary-50">
-            {meter.maxLevel ? 'Max level' : `Level ${meter.level}`}
+            Level {meter.level}
           </p>
         </div>
         <p className="rounded-full bg-white px-3 py-1 text-xs font-bold tabular-nums text-primary-900 ring-1 ring-primary-200 dark:bg-primary-900 dark:text-primary-100 dark:ring-primary-800">
@@ -26,11 +26,11 @@ export default function PracticeXpProgress({ lifetimeXp }: Props) {
 
       <div
         role="progressbar"
-        aria-label={meter.maxLevel ? 'Max level' : `Progress to level ${meter.level + 1}`}
+        aria-label={`Progress to level ${meter.level + 1}`}
         aria-valuemin={0}
-        aria-valuemax={meter.levelSpan ?? 1}
-        aria-valuenow={meter.maxLevel ? 1 : meter.earnedInLevel}
-        aria-valuetext={meter.maxLevel ? 'Max level' : `${meter.earnedInLevel} of ${meter.levelSpan} XP`}
+        aria-valuemax={meter.levelSpan}
+        aria-valuenow={meter.earnedInLevel}
+        aria-valuetext={`${meter.earnedInLevel} of ${meter.levelSpan} XP`}
         className="mt-4 h-3 overflow-hidden rounded-full bg-primary-200 dark:bg-primary-900"
       >
         <div
@@ -39,14 +39,10 @@ export default function PracticeXpProgress({ lifetimeXp }: Props) {
         />
       </div>
 
-      {meter.maxLevel ? (
-        <p className="mt-2 text-sm font-semibold text-primary-900 dark:text-primary-100">Max level</p>
-      ) : (
-        <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs font-semibold tabular-nums text-primary-900 dark:text-primary-100">
-          <p>{meter.earnedInLevel}/{meter.levelSpan} XP</p>
-          <p>{meter.xpToNext} XP to level {meter.level + 1}</p>
-        </div>
-      )}
+      <div className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs font-semibold tabular-nums text-primary-900 dark:text-primary-100">
+        <p>{meter.earnedInLevel}/{meter.levelSpan} XP</p>
+        <p>{meter.xpToNext} XP to level {meter.level + 1}</p>
+      </div>
     </div>
   )
 }
