@@ -8,7 +8,8 @@ import { groupCatalogByCategory } from '@/lib/groupCatalogByCategory'
 import VocabText from './VocabText'
 import NextStepGuidance from './ux/NextStepGuidance'
 import { getScenarioSectionGuidanceLine } from './ux/ScenarioSectionHeader'
-import CatalogBrowseLayout from './catalog/CatalogBrowseLayout'
+import CatalogBrowseLayout, { CatalogPhoneBrowse } from './catalog/CatalogBrowseLayout'
+import CatalogCategorySidebar from './catalog/CatalogCategorySidebar'
 import CatalogSectionHeader from './catalog/CatalogSectionHeader'
 
 type DifferentialItem = {
@@ -164,60 +165,134 @@ export default function DiagnosisPanel({
     scenario.requiredMustNotMiss
   )
 
-  const renderDiagnosisCard = (dx: DiagnosisItem) => (
-    <div
-      key={dx.id}
-      className="space-y-1.5 border-b border-slate-200 py-2.5 dark:border-[#14345C] last:border-b-0 sm:py-3"
-    >
-      <div className="flex items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <h3 className="break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100 sm:text-base">{dx.name}</h3>
-          {dx.common && <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">Common</p>}
-        </div>
-        <button
-          type="button"
-          onClick={() => handleAddToDifferential(dx.id)}
-          className="min-h-11 shrink-0 whitespace-nowrap rounded-lg bg-primary-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#071A33]"
-        >
-          Add to DDx
-        </button>
-      </div>
-      <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-        <VocabText text={dx.brief} onTermClick={onTermClick} onTermSave={onTermSave} />
-      </p>
-      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-        Clues: {dx.typicalClues.join(', ')}
-      </p>
-    </div>
-  )
-
-  const listContent = groupedDiagnoses.map((group) => (
+  const desktopList = groupedDiagnoses.map((group) => (
     <div key={group.category || 'all'}>
       {group.category ? <CatalogSectionHeader title={group.category} /> : null}
-      <div>{group.items.map(renderDiagnosisCard)}</div>
+      <div className="space-y-3">
+        {group.items.map((dx: DiagnosisItem) => (
+          <div
+            key={dx.id}
+            className="rounded-lg border-2 border-gray-200 bg-white p-4 transition-colors hover:border-primary-200 dark:border-[#14345C] dark:bg-[#0a1f3d] dark:hover:border-primary-600"
+          >
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <h3 className="font-medium text-gray-900 dark:text-[#F8FAFC]">{dx.name}</h3>
+                  <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-[#14345C] dark:text-[#CBD5E1]">
+                    {dx.category}
+                  </span>
+                  {dx.common && (
+                    <span className="rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                      Common
+                    </span>
+                  )}
+                </div>
+                <p className="mb-1 text-sm text-gray-600 dark:text-[#CBD5E1]">
+                  <VocabText text={dx.brief} onTermClick={onTermClick} onTermSave={onTermSave} />
+                </p>
+                <p className="text-xs text-gray-500 dark:text-[#94a3b8]">
+                  Clues: {dx.typicalClues.join(', ')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleAddToDifferential(dx.id)}
+                className="ml-4 whitespace-nowrap rounded-md bg-primary-600 px-4 py-2 text-sm text-white transition hover:bg-primary-700"
+              >
+                Add to DDx
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  ))
+
+  const phoneList = groupedDiagnoses.map((group) => (
+    <div key={group.category || 'all'}>
+      {group.category ? <CatalogSectionHeader title={group.category} /> : null}
+      <ul className="divide-y divide-slate-200 dark:divide-medcess-dark-border">
+        {group.items.map((dx: DiagnosisItem) => (
+          <li key={dx.id} className="py-3 first:pt-0 last:pb-0">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="break-words text-sm font-semibold text-slate-950 dark:text-slate-100">{dx.name}</h3>
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                  {dx.category}{dx.common && ' · Common'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleAddToDifferential(dx.id)}
+                className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-primary-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-700"
+              >
+                Add to DDx
+              </button>
+            </div>
+            <p className="mt-1 break-words text-sm text-slate-700 dark:text-slate-200">
+              <VocabText text={dx.brief} onTermClick={onTermClick} onTermSave={onTermSave} />
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Clues: {dx.typicalClues.join(', ')}
+            </p>
+          </li>
+        ))}
+      </ul>
     </div>
   ))
 
   return (
-    <div className="case-panel !p-3.5 sm:!p-6">
-      <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-slate-100">Make your diagnosis</h2>
-      <p className="mb-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-        Build a ranked differential, then choose a final diagnosis.
-      </p>
+    <div className="case-panel">
+      <div className="md:hidden">
+        <h2 className="medcess-display mb-3 text-xl text-slate-950 dark:text-slate-100">Make your diagnosis</h2>
+        <CatalogPhoneBrowse
+          categories={CATEGORIES}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+          commonOnly={commonOnly}
+          onCommonChange={setCommonOnly}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search diagnoses..."
+          emptyMessage="No diagnoses found"
+          isEmpty={filteredDiagnoses.length === 0}
+          list={phoneList}
+        />
+      </div>
 
-      <CatalogBrowseLayout
-        categories={CATEGORIES}
-        selectedCategory={selectedCategory}
-        onCategoryChange={setSelectedCategory}
-        commonOnly={commonOnly}
-        onCommonChange={setCommonOnly}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Search diagnoses..."
-        emptyMessage="No diagnoses found"
-        isEmpty={filteredDiagnoses.length === 0}
-        list={listContent}
-      />
+      <div className="hidden md:block">
+        <p className="mb-4 text-sm leading-relaxed text-slate-600 dark:text-[#CBD5E1]">
+          Build a ranked differential, then choose one final diagnosis. Your picks shape the feedback you&apos;ll see
+          next.
+        </p>
+        <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-[#F8FAFC]">Make your diagnosis</h2>
+        <CatalogBrowseLayout
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search diagnoses..."
+          emptyMessage="No diagnoses found"
+          isEmpty={filteredDiagnoses.length === 0}
+          sidebar={
+            <CatalogCategorySidebar
+              categories={CATEGORIES}
+              selected={selectedCategory}
+              onSelect={setSelectedCategory}
+              footer={
+                <label className="flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={commonOnly}
+                    onChange={(event) => setCommonOnly(event.target.checked)}
+                    className="mr-2"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-[#CBD5E1]">Common only</span>
+                </label>
+              }
+            />
+          }
+          list={desktopList}
+        />
+      </div>
 
       {differential.length > 0 && (
         <div className="mt-6 border-t border-gray-200 dark:border-[#14345C] pt-6">
@@ -250,7 +325,7 @@ export default function DiagnosisPanel({
               return (
                 <div
                   key={item.dxId}
-                  className={`rounded-lg border p-3 transition-colors sm:p-4 ${
+                  className={`rounded-lg border-2 p-4 transition-colors ${
                     isFinal
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
                       : resolved.yield === 'correct'
@@ -262,11 +337,11 @@ export default function DiagnosisPanel({
                             : 'border-gray-200 dark:border-[#14345C] bg-gray-50 dark:bg-[#0a1f3d]'
                   }`}
                 >
-                  <div className="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  <div className="mb-2 flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
                         <span className="font-bold text-gray-700 dark:text-[#CBD5E1]">#{item.rank}</span>
-                        <span className="break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{dx?.name}</span>
+                        <span className="font-medium text-gray-900 dark:text-[#F8FAFC]">{dx?.name}</span>
                         {isFinal && (
                           <span className="px-2 py-0.5 bg-green-100 dark:bg-green-950/50 text-green-700 dark:text-green-300 text-xs rounded">
                             Final diagnosis
@@ -280,13 +355,13 @@ export default function DiagnosisPanel({
                         {resolved.explanation}
                       </p>
                     </div>
-                    <div className="flex shrink-0 flex-wrap gap-2">
+                    <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => handleMoveRank(item.dxId, 'up')}
                         disabled={item.rank === 1}
                         aria-label="Move diagnosis up"
-                        className="min-h-11 min-w-11 rounded bg-gray-100 px-2 text-sm text-gray-700 hover:bg-gray-200 disabled:opacity-50 dark:bg-[#14345C] dark:text-[#CBD5E1] dark:hover:bg-[#1e4a7a]"
+                        className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 hover:bg-gray-200 disabled:opacity-50 dark:bg-[#14345C] dark:text-[#CBD5E1] dark:hover:bg-[#1e4a7a]"
                       >
                         ↑
                       </button>
@@ -295,14 +370,14 @@ export default function DiagnosisPanel({
                         onClick={() => handleMoveRank(item.dxId, 'down')}
                         disabled={item.rank === differential.length}
                         aria-label="Move diagnosis down"
-                        className="min-h-11 min-w-11 rounded bg-gray-100 px-2 text-sm text-gray-700 hover:bg-gray-200 disabled:opacity-50 dark:bg-[#14345C] dark:text-[#CBD5E1] dark:hover:bg-[#1e4a7a]"
+                        className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 hover:bg-gray-200 disabled:opacity-50 dark:bg-[#14345C] dark:text-[#CBD5E1] dark:hover:bg-[#1e4a7a]"
                       >
                         ↓
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRemoveFromDifferential(item.dxId)}
-                        className="min-h-11 rounded bg-red-100 px-3 text-sm text-red-700 hover:bg-red-200 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-900/50"
+                        className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-900/50"
                       >
                         Remove
                       </button>
@@ -320,7 +395,7 @@ export default function DiagnosisPanel({
                         onChange={(e) =>
                           handleUpdateConfidence(item.dxId, e.target.value as 'High' | 'Medium' | 'Low')
                         }
-                        className="min-h-11 w-full rounded border border-gray-300 px-2 text-base dark:border-[#14345C] dark:bg-[#020817] dark:text-slate-100 sm:text-sm"
+                        className="w-full rounded border border-gray-300 px-2 py-1 text-sm dark:border-[#14345C] dark:bg-[#020817] dark:text-[#F8FAFC]"
                       >
                         <option value="High">High</option>
                         <option value="Medium">Medium</option>
@@ -337,7 +412,7 @@ export default function DiagnosisPanel({
                         value={item.note || ''}
                         onChange={(e) => handleUpdateNote(item.dxId, e.target.value)}
                         placeholder="(e.g., Chest pain radiating to arm, elevated troponin)"
-                        className="min-h-11 w-full rounded border border-gray-300 px-2 text-base dark:border-[#14345C] dark:bg-[#020817] dark:text-slate-100 sm:text-sm"
+                        className="w-full rounded border border-gray-300 px-2 py-1 text-sm dark:border-[#14345C] dark:bg-[#020817] dark:text-[#F8FAFC]"
                       />
                     </div>
                   </div>
@@ -360,7 +435,7 @@ export default function DiagnosisPanel({
               return (
                 <label
                   key={item.dxId}
-                  className={`flex min-h-11 cursor-pointer items-start rounded-lg border p-3 transition-colors sm:p-4 ${
+                  className={`flex cursor-pointer items-start rounded-lg border-2 p-4 transition-colors ${
                     isFinal
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
                       : 'border-gray-200 dark:border-[#14345C] bg-white dark:bg-[#0a1f3d] hover:border-primary-200 dark:hover:border-primary-600'

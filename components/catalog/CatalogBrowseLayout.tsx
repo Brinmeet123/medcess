@@ -3,7 +3,62 @@
 import { Search } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 
-type Props<T extends string> = {
+type DesktopProps = {
+  sidebar: ReactNode
+  searchQuery: string
+  onSearchChange: (value: string) => void
+  searchPlaceholder: string
+  list: ReactNode
+  emptyMessage: string
+  isEmpty: boolean
+}
+
+/**
+ * Desktop Tests / Diagnosis browse shell: sidebar filters, search, scrollable list.
+ */
+export default function CatalogBrowseLayout({
+  sidebar,
+  searchQuery,
+  onSearchChange,
+  searchPlaceholder,
+  list,
+  emptyMessage,
+  isEmpty,
+}: DesktopProps) {
+  return (
+    <div className="flex min-h-0 flex-col gap-4 lg:flex-row">
+      <div className="flex-shrink-0 lg:w-48">{sidebar}</div>
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="mb-4 flex-shrink-0">
+          <input
+            type="text"
+            placeholder={searchPlaceholder}
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            className="w-full rounded-md border border-gray-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-[#14345C] dark:bg-[#020817] dark:text-[#F8FAFC]"
+          />
+        </div>
+
+        <div
+          className="catalog-browse-scroll -mr-1 max-h-[min(600px,60vh)] min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain scroll-smooth pr-1"
+          role="list"
+        >
+          {isEmpty ? (
+            <div className="py-8 text-center text-gray-500 dark:text-[#94a3b8]">{emptyMessage}</div>
+          ) : (
+            list
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export const catalogFilterControlClass =
+  'block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 text-base text-slate-950 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:border-medcess-dark-border dark:bg-medcess-dark-bg dark:text-slate-100'
+
+type PhoneProps<T extends string> = {
   categories: readonly T[]
   selectedCategory: T | 'All'
   onCategoryChange: (category: T | 'All') => void
@@ -18,10 +73,8 @@ type Props<T extends string> = {
   isEmpty: boolean
 }
 
-export const catalogFilterControlClass =
-  'block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 text-base text-slate-950 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 dark:border-medcess-dark-border dark:bg-medcess-dark-bg dark:text-slate-100'
-
-export default function CatalogBrowseLayout<T extends string>({
+/** Phone Tests / Diagnosis browse shell: search, dropdowns, and a compact list. */
+export function CatalogPhoneBrowse<T extends string>({
   categories,
   selectedCategory,
   onCategoryChange,
@@ -34,7 +87,7 @@ export default function CatalogBrowseLayout<T extends string>({
   list,
   emptyMessage,
   isEmpty,
-}: Props<T>) {
+}: PhoneProps<T>) {
   const categoryId = useId()
 
   return (
