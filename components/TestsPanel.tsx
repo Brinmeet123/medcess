@@ -217,7 +217,7 @@ export default function TestsPanel({
 
   return (
     <>
-      <section aria-labelledby={phoneHeadingId} className="case-panel !mb-0 !p-4 md:hidden">
+      <section aria-labelledby={phoneHeadingId} className="case-panel !mb-0 !p-4 min-[1100px]:hidden">
         <h2 id={phoneHeadingId} className="medcess-display mb-3 text-xl text-slate-950 dark:text-slate-100">Diagnostic Tests</h2>
         <VocabContextBlock source="tests" scenarioId={scenario.id} text={testsVocabText}>
           <CatalogPhoneBrowse
@@ -250,7 +250,7 @@ export default function TestsPanel({
         </VocabContextBlock>
       </section>
 
-      <div className="case-panel hidden md:block">
+      <div className="case-panel hidden min-[1100px]:block">
         <h2 id={headingId} className="mb-4 text-lg font-semibold text-gray-900 dark:text-[#F8FAFC]">Diagnostic Tests</h2>
         <VocabContextBlock source="tests" scenarioId={scenario.id} text={testsVocabText}>
           <CatalogBrowseLayout

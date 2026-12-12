@@ -243,7 +243,7 @@ export default function DiagnosisPanel({
 
   return (
     <div className="case-panel">
-      <div className="md:hidden">
+      <div className="min-[1100px]:hidden">
         <h2 className="medcess-display mb-3 text-xl text-slate-950 dark:text-slate-100">Make your diagnosis</h2>
         <CatalogPhoneBrowse
           categories={CATEGORIES}
@@ -260,7 +260,7 @@ export default function DiagnosisPanel({
         />
       </div>
 
-      <div className="hidden md:block">
+      <div className="hidden min-[1100px]:block">
         <p className="mb-4 text-sm leading-relaxed text-slate-600 dark:text-[#CBD5E1]">
           Build a ranked differential, then choose one final diagnosis. Your picks shape the feedback you&apos;ll see
           next.
