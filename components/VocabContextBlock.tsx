@@ -2,7 +2,7 @@
 
 import { ReactNode } from 'react'
 
-type SourceType = 'chat' | 'exam' | 'tests' | 'diagnosis' | 'debrief' | 'scenario' | 'summary' | 'history'
+type SourceType = 'chat' | 'exam' | 'tests' | 'diagnosis' | 'debrief' | 'scenario' | 'summary' | 'history' | 'daily'
 
 type Props = {
   children: ReactNode

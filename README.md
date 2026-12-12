@@ -149,6 +149,14 @@ project-root/
     scenarios.ts            # Scenario data and types
 ```
 
+## Daily Case and practice XP
+
+The homepage Daily Case is one shared puzzle per UTC date (`YYYY-MM-DD`, midnight UTC). Guesses, clues, and XP are scored on the server. To schedule another day, add an object to `data/dailyCases.ts` with a new `date` and opaque `id`. No game-logic change is required. A date that is not listed shows an unscheduled message.
+
+Practice levels start at 0, 40, 160, and 300 lifetime XP. A UTC week runs Monday 00:00 through the next Monday. The weekly goal is three distinct finished activities: a first full-case completion or a finished Daily Case.
+
+Ship the schema with `npm run db:deploy` before the new app version serves traffic. That migration adds XP, daily attempts, and guest-case claim tables, and backfills first-completion XP from existing completed attempts. It does not rewrite users, scores, attempts, or vocabulary.
+
 ## Adding New Scenarios
 
 Edit `data/scenarios.ts` and add new scenario objects to the `scenarios` array. Each scenario includes:

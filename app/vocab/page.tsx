@@ -45,15 +45,15 @@ export default function VocabPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-[#F8FAFC] mb-2">Vocabulary</h1>
+        <h1 className="medcess-display mb-2 text-3xl text-primary-900 dark:text-white">My vocabulary</h1>
         <p className="text-gray-600 dark:text-[#CBD5E1]">
           {isAuthed ? 'Terms saved from scenarios.' : 'Sign in to sync saved terms.'}
         </p>
         {status !== 'loading' && !isAuthed && (
-          <div className="mt-4 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+          <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900 dark:border-primary-400/30 dark:bg-primary-900/40 dark:text-primary-100">
             <Link
               href="/login"
-              className="font-semibold text-teal-800 dark:text-teal-300 hover:text-teal-900 dark:hover:text-teal-200 underline"
+              className="font-semibold text-primary-800 dark:text-primary-200 hover:text-primary-900 dark:hover:text-primary-100 underline"
             >
               Sign in
             </Link>{' '}
@@ -63,18 +63,18 @@ export default function VocabPage() {
       </div>
 
       <div className="grid md:grid-cols-3 gap-4 mb-6">
-        <div className="rounded-lg border border-blue-200 dark:border-[#14345C] bg-blue-50 dark:bg-[#071A33] p-4">
-          <p className="text-sm text-blue-700 dark:text-primary-400 mb-1">Saved terms</p>
-          <p className="text-3xl font-bold text-blue-900 dark:text-[#F8FAFC]">{isLoaded ? count : '—'}</p>
+        <div className="rounded-2xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-400/30 dark:bg-primary-900/40">
+          <p className="mb-1 text-sm font-bold text-primary-800 dark:text-primary-200">Saved terms</p>
+          <p className="text-3xl font-black text-primary-900 dark:text-white">{isLoaded ? count : '—'}</p>
         </div>
-        <div className="rounded-lg border border-green-200 dark:border-[#14345C] bg-green-50 dark:bg-[#071A33] p-4">
-          <p className="text-sm text-green-700 dark:text-emerald-400 mb-1">Marked mastered</p>
-          <p className="text-3xl font-bold text-green-900 dark:text-[#F8FAFC]">{isLoaded ? masteredCount : '—'}</p>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-700/40 dark:bg-emerald-950/30">
+          <p className="mb-1 text-sm font-bold text-emerald-800 dark:text-emerald-200">Mastered</p>
+          <p className="text-3xl font-black text-emerald-950 dark:text-white">{isLoaded ? masteredCount : '—'}</p>
         </div>
-        <div className="rounded-lg border border-purple-200 dark:border-[#14345C] bg-purple-50 dark:bg-[#071A33] p-4">
-          <Link href="/vocab/quiz" className="block text-center hover:opacity-90 transition-opacity">
-            <p className="text-sm text-purple-700 dark:text-purple-300 mb-1">Practice</p>
-            <p className="text-lg font-bold text-purple-900 dark:text-[#F8FAFC]">Quiz</p>
+        <div className="rounded-2xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-400/30 dark:bg-primary-900/40">
+          <Link href="/vocab/quiz" className="block text-center hover:opacity-90">
+            <p className="mb-1 text-sm font-bold text-primary-800 dark:text-primary-200">Practice</p>
+            <p className="text-lg font-black text-primary-900 dark:text-white">Quiz</p>
           </Link>
         </div>
       </div>
@@ -161,6 +161,9 @@ export default function VocabPage() {
                       <p className="text-xs font-medium text-primary-600 dark:text-primary-400 mt-0.5">
                         {term.category}
                       </p>
+                    )}
+                    {saved.scenarioTitle && (
+                      <p className="text-xs text-slate-500 dark:text-[#94a3b8] mt-1">From {saved.scenarioTitle}</p>
                     )}
                   </div>
                   <button

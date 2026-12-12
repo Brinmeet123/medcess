@@ -15,11 +15,11 @@ type Props = {
 
 const difficultyColors: Record<ScenarioDifficulty, string> = {
   Beginner:
-    'bg-emerald-100 text-emerald-900 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-600/50',
+    'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-medcess-dark-muted dark:text-slate-200 dark:border-medcess-dark-border',
   Intermediate:
-    'bg-amber-100 text-amber-900 border border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-600/50',
+    'bg-primary-50 text-primary-900 border border-primary-200 dark:bg-primary-900/40 dark:text-primary-100 dark:border-primary-400/30',
   Advanced:
-    'bg-rose-100 text-rose-900 border border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-200 dark:border-rose-600/50',
+    'bg-primary-100 text-primary-900 border border-primary-300 dark:bg-primary-800/60 dark:text-primary-100 dark:border-primary-400/40',
 }
 
 function statusBadge(progress?: ScenarioProgressInfo) {
@@ -38,7 +38,7 @@ function statusBadge(progress?: ScenarioProgressInfo) {
   if (progress.status === 'in_progress') {
     return (
       <span
-        className={`${pill} bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-600/50`}
+        className={`${pill} bg-primary-100 text-primary-900 border-primary-200 dark:bg-primary-800/60 dark:text-primary-100 dark:border-primary-400/40`}
       >
         In progress
       </span>
@@ -115,23 +115,23 @@ export default function ScenarioCard({
     <Link
       href={href}
       title={needsSignIn ? 'Sign in to unlock this case' : scenario.title}
-      className="group block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#020817] rounded-lg"
+      className="group block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#020817]"
     >
       <div
-        className={`relative bg-white dark:bg-[#071A33] rounded-lg shadow-md dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] hover:shadow-lg transition-shadow h-full flex flex-col cursor-pointer border overflow-hidden ${
+        className={`relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white shadow-medcess-sm transition hover:-translate-y-0.5 hover:shadow-medcess dark:bg-[#071A33] ${
           needsSignIn
             ? 'border-slate-200 dark:border-[#14345C]'
-            : 'border-gray-200 dark:border-[#14345C]'
+            : 'border-primary-200 dark:border-primary-400/30'
         }`}
       >
         <div
-          className={`relative h-11 sm:h-12 w-full shrink-0 bg-gradient-to-br from-primary-100 via-slate-100 to-primary-50 dark:from-primary-900/50 dark:via-[#0a1f3d] dark:to-primary-800/40 transition-all ${
+          className={`relative h-12 w-full shrink-0 bg-primary-900 transition-all sm:h-14 ${
             needsSignIn ? 'opacity-[0.88] blur-[0.6px] group-hover:opacity-95 group-hover:blur-[0.3px]' : ''
           }`}
         >
           {needsSignIn ? (
             <div
-              className="absolute inset-0 flex items-center justify-center text-slate-500/80 dark:text-[#CBD5E1]/70"
+              className="absolute inset-0 flex items-center justify-center text-primary-200/90"
               aria-hidden
             >
               <LockIcon className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -181,13 +181,19 @@ export default function ScenarioCard({
               </p>
             )}
           <div
-            className={`btn-press mt-auto inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold ring-1 w-fit ${
+            className={`btn-press mt-auto inline-flex w-fit items-center gap-1 rounded-xl px-3 py-2 text-sm font-black ${
               needsSignIn
-                ? 'bg-slate-50 text-slate-800 ring-slate-200/80 dark:bg-[#0a1f3d] dark:text-[#F8FAFC] dark:ring-[#14345C] group-hover:bg-slate-100 dark:group-hover:bg-[#14345C]/40'
-                : 'bg-primary-50 text-primary-800 ring-primary-200/80 dark:bg-primary-900/40 dark:text-primary-300 dark:ring-primary-600/40 dark:group-hover:bg-primary-900/60'
+                ? 'bg-slate-100 text-slate-800 ring-1 ring-slate-200 dark:bg-[#0a1f3d] dark:text-[#F8FAFC] dark:ring-[#14345C]'
+                : 'border-b-4 border-primary-900 bg-primary-600 text-white group-hover:bg-primary-700'
             }`}
           >
-            {needsSignIn ? 'Sign in to unlock →' : 'Start Case →'}
+            {needsSignIn
+              ? 'Sign in to play'
+              : progress?.status === 'in_progress'
+                ? 'Resume'
+                : progress?.status === 'completed'
+                  ? 'Play again'
+                  : 'Play'}
           </div>
         </div>
       </div>

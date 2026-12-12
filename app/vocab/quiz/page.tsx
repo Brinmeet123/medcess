@@ -113,7 +113,7 @@ export default function QuizPage() {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="case-panel p-12 text-center">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-[#F8FAFC] mb-4">Quiz</h1>
+          <h1 className="medcess-display mb-4 text-2xl text-gray-900 dark:text-[#F8FAFC]">Quiz</h1>
           {onlyPlaceholders ? (
             <>
               <p className="text-gray-600 dark:text-[#CBD5E1] mb-4">
@@ -144,7 +144,7 @@ export default function QuizPage() {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="case-panel p-12 text-center">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-[#F8FAFC] mb-4">Quiz</h1>
+          <h1 className="medcess-display mb-4 text-2xl text-gray-900 dark:text-[#F8FAFC]">Quiz</h1>
           <p className="text-gray-600 dark:text-[#CBD5E1] mb-6">Preparing…</p>
         </div>
       </div>
@@ -156,7 +156,7 @@ export default function QuizPage() {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="case-panel p-8 text-center">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-[#F8FAFC] mb-4">Done</h1>
+          <h1 className="medcess-display mb-4 text-3xl text-gray-900 dark:text-[#F8FAFC]">Done</h1>
           <div className="mb-6">
             <p className="text-5xl font-bold text-primary-600 dark:text-primary-400 mb-2">{percentage}%</p>
             <p className="text-lg text-gray-700 dark:text-[#CBD5E1]">
@@ -189,7 +189,7 @@ export default function QuizPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="mb-6 flex justify-between items-center flex-wrap gap-4">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-[#F8FAFC]">Quiz</h1>
+        <h1 className="medcess-display text-2xl text-gray-900 dark:text-[#F8FAFC]">Quiz</h1>
       </div>
 
       <div className="mb-6">

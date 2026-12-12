@@ -1,12 +1,8 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { APP_NAME } from '@/lib/branding'
 import MedcessECGIcon from '@/components/brand/MedcessECGIcon'
 
 type Size = 'sm' | 'md' | 'lg' | 'xl'
-
-/** Stacked logo (ECG + wordmark) — aspect from transparent asset 558×447. */
-const LOGO_ASPECT = 558 / 447
 
 const fullHeights: Record<Size, number> = {
   sm: 42,
@@ -17,55 +13,38 @@ const fullHeights: Record<Size, number> = {
 
 type Props = {
   size?: Size
-  /** SVG ECG + gradient text (no PNG). */
   variant?: 'full' | 'compact'
   showWordmark?: boolean
   href?: string | null
   className?: string
-  /** Soft cyan glow behind logo in dark mode (hero / loading). */
+  /** Soft cyan glow behind the stacked logo in dark mode. */
   glow?: boolean
 }
 
 function CompactLogo({ size, showWordmark }: { size: Size; showWordmark: boolean }) {
   const iconClass = size === 'lg' ? 'h-9 w-auto' : size === 'md' ? 'h-8 w-auto' : 'h-7 w-auto'
-  const textClass =
-    size === 'lg' ? 'text-2xl' : size === 'md' ? 'text-xl' : 'text-lg'
+  const textClass = size === 'lg' ? 'text-2xl' : size === 'md' ? 'text-xl' : 'text-lg'
 
   return (
     <>
-      <MedcessECGIcon className={iconClass} />
-      {showWordmark ? (
-        <span className={`${textClass} font-bold tracking-tight text-gradient-medcess`}>{APP_NAME}</span>
-      ) : null}
+      <MedcessECGIcon className={iconClass} decorative={showWordmark} />
+      {showWordmark && <span className={`medcess-wordmark ${textClass}`}>{APP_NAME}</span>}
     </>
   )
 }
 
-function FullLogo({ size, glow }: { size: Size; glow?: boolean }) {
+function FullLogo({ size, glow }: { size: Size; glow: boolean }) {
   const height = fullHeights[size]
-  const width = Math.round(height * LOGO_ASPECT)
 
   return (
     <span
-      className={`medcess-logo-wrap relative inline-flex items-center justify-center shrink-0 ${
-        glow ? 'medcess-logo-glow-host' : ''
-      }`}
+      className={`inline-flex shrink-0 flex-col items-center justify-center ${glow ? 'medcess-logo-glow-host' : ''}`}
+      style={{ minHeight: height, rowGap: height * 0.045 }}
     >
-      {glow ? (
-        <span
-          className="pointer-events-none absolute inset-0 -z-10 scale-[1.35] rounded-full bg-primary-400/0 dark:bg-primary-400/20 blur-2xl"
-          aria-hidden
-        />
-      ) : null}
-      <Image
-        src="/brand/medcess-logo.png"
-        alt={APP_NAME}
-        width={width}
-        height={height}
-        className="medcess-logo-img block h-auto w-auto object-contain object-left bg-transparent"
-        style={{ height, width: 'auto', maxWidth: width }}
-        priority={size === 'lg' || size === 'xl'}
-      />
+      <span className="medcess-logo-mark block" style={{ width: height * 1.15 }}>
+        <MedcessECGIcon className="block h-auto w-full" decorative />
+      </span>
+      <span className="medcess-wordmark" style={{ fontSize: height * 0.32 }}>{APP_NAME}</span>
     </span>
   )
 }
@@ -83,7 +62,6 @@ export default function MedcessLogo({
   className = '',
   glow = false,
 }: Props) {
-  const linked = href != null && href !== ''
   const inner =
     variant === 'compact' ? (
       <CompactLogo size={size} showWordmark={showWordmark} />
@@ -93,9 +71,9 @@ export default function MedcessLogo({
 
   const layout = `inline-flex items-center gap-2.5 ${className}`
 
-  if (linked) {
+  if (href) {
     return (
-      <Link href={href!} className={`${layout} hover:opacity-90 transition-opacity duration-200`}>
+      <Link href={href} aria-label={APP_NAME} className={`${layout} hover:opacity-90 transition-opacity duration-200`}>
         {inner}
       </Link>
     )

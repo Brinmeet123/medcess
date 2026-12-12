@@ -1,9 +1,9 @@
 import { ImageResponse } from 'next/og'
+import { MEDCESS_COLORS, MEDCESS_ECG } from '@/lib/brandTheme'
 
 export const size = { width: 32, height: 32 }
 export const contentType = 'image/png'
 
-/** Favicon — ECG mark with Medcess gradient on white. */
 export default function Icon() {
   return new ImageResponse(
     (
@@ -14,27 +14,27 @@ export default function Icon() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'white',
+          background: MEDCESS_COLORS.white,
         }}
       >
-        <svg width="28" height="28" viewBox="0 0 88 32" fill="none">
+        <svg width="28" height="28" viewBox={MEDCESS_ECG.viewBox} fill="none">
           <defs>
-            <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#14B8FF" />
-              <stop offset="45%" stopColor="#149CFF" />
-              <stop offset="100%" stopColor="#1E5BFF" />
+            <linearGradient id="ecg" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor={MEDCESS_COLORS.cyan} />
+              <stop offset="45%" stopColor={MEDCESS_COLORS.bright} />
+              <stop offset="100%" stopColor={MEDCESS_COLORS.royal} />
             </linearGradient>
           </defs>
           <path
-            d="M2 16 H14 L20 5 L26 24 L32 12 L38 16 L44 10 L50 16 H86"
-            stroke="url(#g)"
-            strokeWidth="4"
+            d={MEDCESS_ECG.path}
+            stroke="url(#ecg)"
+            strokeWidth={MEDCESS_ECG.strokeWidth}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </svg>
       </div>
     ),
-    { ...size }
+    size
   )
 }

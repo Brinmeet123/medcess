@@ -1,6 +1,7 @@
 'use client'
 
 import { useId } from 'react'
+import { MEDCESS_COLORS, MEDCESS_ECG } from '@/lib/brandTheme'
 
 /** ECG heartbeat mark — matches official Medcess logo stroke & gradient. */
 type Props = {
@@ -8,34 +9,37 @@ type Props = {
   /** Stroke width in SVG user units (viewBox height 32). */
   strokeWidth?: number
   title?: string
+  decorative?: boolean
 }
 
 export default function MedcessECGIcon({
   className = 'h-8 w-auto',
-  strokeWidth = 3.2,
+  strokeWidth = MEDCESS_ECG.strokeWidth,
   title = 'Medcess',
+  decorative = false,
 }: Props) {
   const gradientId = useId().replace(/:/g, '')
 
   return (
     <svg
       className={className}
-      viewBox="0 0 88 32"
+      viewBox={MEDCESS_ECG.viewBox}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      role="img"
-      aria-label={title}
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : title}
+      aria-hidden={decorative || undefined}
     >
-      <title>{title}</title>
+      {!decorative && <title>{title}</title>}
       <defs>
         <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#14B8FF" />
-          <stop offset="45%" stopColor="#149CFF" />
-          <stop offset="100%" stopColor="#1E5BFF" />
+          <stop offset="0%" stopColor={MEDCESS_COLORS.cyan} />
+          <stop offset="45%" stopColor={MEDCESS_COLORS.bright} />
+          <stop offset="100%" stopColor={MEDCESS_COLORS.royal} />
         </linearGradient>
       </defs>
       <path
-        d="M2 16 H14 L20 5 L26 24 L32 12 L38 16 L44 10 L50 16 H86"
+        d={MEDCESS_ECG.path}
         stroke={`url(#${gradientId})`}
         strokeWidth={strokeWidth}
         strokeLinecap="round"

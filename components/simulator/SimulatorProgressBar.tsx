@@ -18,31 +18,36 @@ type Props = {
 
 export default function SimulatorProgressBar({ currentStep, className = '' }: Props) {
   return (
-    <nav
-      className={`w-full ${className}`}
-      aria-label="Case progress"
-    >
-      <ol className="flex flex-wrap items-center justify-center gap-x-1 gap-y-2 text-xs sm:text-sm">
-        {STEPS.map(({ step, label }, idx) => {
+    <nav className={`w-full ${className}`} aria-label="Case progress">
+      <ol className="flex flex-wrap items-center justify-center gap-2">
+        {STEPS.map(({ step, label }) => {
           const isCurrent = step === currentStep
           const isPast = step < currentStep
           return (
-            <li key={step} className="flex items-center gap-x-1">
-              {idx > 0 && (
-                <span className="mx-0.5 text-slate-300 select-none" aria-hidden>
-                  →
-                </span>
-              )}
+            <li key={step} className="flex items-center gap-2">
               <span
                 className={[
-                  'rounded-md px-2 py-1 font-medium transition-colors',
+                  'flex h-9 min-w-9 items-center justify-center rounded-xl border-2 px-2 text-sm font-black tabular-nums',
                   isCurrent
-                    ? 'bg-primary-100 text-primary-800 ring-1 ring-primary-200/80'
+                    ? 'border-primary-600 bg-primary-600 text-white ring-2 ring-primary-300/50 dark:ring-primary-400/35'
                     : isPast
-                      ? 'text-slate-600'
-                      : 'text-slate-400',
+                      ? 'border-primary-200 bg-primary-100 text-primary-900 dark:border-primary-400/40 dark:bg-primary-800/60 dark:text-primary-100'
+                      : 'border-slate-200 bg-white text-slate-600 dark:border-medcess-dark-border dark:bg-medcess-dark-bg dark:text-slate-300',
                 ].join(' ')}
                 aria-current={isCurrent ? 'step' : undefined}
+              >
+                <span className="sr-only">{isCurrent ? `Current step, ${label}` : isPast ? `Finished, ${label}` : label}</span>
+                <span aria-hidden="true">{step}</span>
+              </span>
+              <span
+                className={[
+                  'text-xs font-bold sm:text-sm',
+                  isCurrent
+                    ? 'text-primary-900 dark:text-primary-100'
+                    : isPast
+                      ? 'text-primary-800 dark:text-primary-200'
+                      : 'text-slate-500 dark:text-slate-400',
+                ].join(' ')}
               >
                 {label}
               </span>

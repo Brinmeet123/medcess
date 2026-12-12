@@ -10,7 +10,7 @@ import ChatPanel from './ChatPanel'
 import PhysicalExamPanel from './PhysicalExamPanel'
 import TestsPanel from './TestsPanel'
 import DiagnosisPanel from './DiagnosisPanel'
-import SummaryPanel from './SummaryPanel'
+import SummaryPanel, { type DebriefXp } from './SummaryPanel'
 import SectionNav, {
   ClinicalSection,
   clinicalSectionToStep,
@@ -25,6 +25,7 @@ import { useInstructionModal } from '@/hooks/useInstructionModal'
 import { INSTRUCTION_COPY, type InstructionPageKey } from '@/lib/instructionCopy'
 import { isGuestAccessible } from '@/lib/caseAccess'
 import { recordGuestScenarioCompletion } from '@/lib/guestScenarioProgress'
+import { publishPracticeXp } from '@/lib/practiceXpEvents'
 
 type Message = {
   role: 'doctor' | 'patient'
@@ -79,6 +80,7 @@ type AssessmentResult = {
 
 type Props = {
   scenario: Scenario
+  savedNotice?: { xpGranted: number; action: 'adopted' | 'kept-account' } | null
 }
 
 type ScenarioScoreState = {
@@ -142,10 +144,11 @@ function sectionToInstructionPageKey(section: ClinicalSection): InstructionPageK
   }
 }
 
-export default function ScenarioPlayer({ scenario }: Props) {
+export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) {
   const { data: session, status: sessionStatus } = useSession()
   const [attemptId, setAttemptId] = useState<string | null>(null)
   const [scenarioScore, setScenarioScore] = useState<ScenarioScoreState | null>(null)
+  const [xpSummary, setXpSummary] = useState<DebriefXp | null>(null)
   const [activeSection, setActiveSection] = useState<ClinicalSection>('history')
   const [maxUnlockedStep, setMaxUnlockedStep] = useState(1)
   const [chatMessages, setChatMessages] = useState<Message[]>([])
@@ -335,14 +338,19 @@ export default function ScenarioPlayer({ scenario }: Props) {
             level: string
             feedback: string
             rubric: RubricBreakdown
+            xp?: DebriefXp
           }
-          if (!scoreJson.error) {
+          if (!scoreJson.error && scoreJson.xp) {
             setScenarioScore({
               score: scoreJson.score,
               level: scoreJson.level,
               feedback: scoreJson.feedback,
               rubric: scoreJson.rubric,
             })
+            setXpSummary(scoreJson.xp)
+            if (session?.user?.id && scoreJson.xp.confirmed && scoreJson.xp.lifetimeXp != null) {
+              publishPracticeXp(session.user.id, scoreJson.xp.lifetimeXp)
+            }
           }
         }
       } catch (e) {
@@ -380,6 +388,33 @@ export default function ScenarioPlayer({ scenario }: Props) {
       }
     }
 
+    const saveGuestCompletion = async () => {
+      if (sessionStatus === 'authenticated' || !isGuestAccessible(scenario.id)) return
+      try {
+        const response = await fetch('/api/scenario/guest-complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            scenarioId: scenario.id,
+            messages: chatMessages,
+            finalDxId: finalDiagnosisId,
+            viewedExamSections,
+            orderedTests: Array.from(orderedTests.keys()),
+            differential,
+          }),
+        })
+        if (!response.ok) return
+        const saved = (await response.json()) as { xp?: DebriefXp; claimed?: boolean }
+        if (!saved.xp || saved.claimed) return
+        setXpSummary({
+          ...saved.xp,
+          saveHref: `/login?callbackUrl=${encodeURIComponent(`/scenarios/${scenario.id}?saved=1`)}`,
+        })
+      } catch (error) {
+        console.error('guest case save', error)
+      }
+    }
+
     try {
       const response = await fetch('/api/assess', {
         method: 'POST',
@@ -402,6 +437,7 @@ export default function ScenarioPlayer({ scenario }: Props) {
       if (!response.ok) {
         applyAssessment(getMockAssessment() as AssessmentResult)
         await completeScoring(effectiveAttemptId)
+        await saveGuestCompletion()
         return
       }
 
@@ -414,6 +450,7 @@ export default function ScenarioPlayer({ scenario }: Props) {
       
       applyAssessment(result)
       await completeScoring(effectiveAttemptId)
+      await saveGuestCompletion()
     } catch (error: any) {
       console.error('Error:', error)
       const errorMessage = error?.message || 'Unknown error occurred'
@@ -421,6 +458,7 @@ export default function ScenarioPlayer({ scenario }: Props) {
       if (isNetworkError) {
         applyAssessment(getMockAssessment() as AssessmentResult)
         await completeScoring(effectiveAttemptId)
+        await saveGuestCompletion()
         return
       }
 
@@ -435,6 +473,7 @@ export default function ScenarioPlayer({ scenario }: Props) {
         testSelectionFeedback: '',
       })
       await completeScoring(effectiveAttemptId)
+      await saveGuestCompletion()
     } finally {
       setIsLoadingAssessment(false)
     }
@@ -464,10 +503,17 @@ export default function ScenarioPlayer({ scenario }: Props) {
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-[#94a3b8] mb-2">
           Active case
         </p>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-[#F8FAFC] mb-3">{scenario.title}</h1>
+        <h1 className="medcess-display mb-3 break-words text-2xl text-gray-900 dark:text-[#F8FAFC] sm:text-3xl">{scenario.title}</h1>
         <p className="text-base text-slate-600 dark:text-[#CBD5E1] leading-relaxed line-clamp-3">
           {scenario.description}
         </p>
+        {savedNotice && (
+          <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-100">
+            {savedNotice.action === 'adopted'
+              ? `Saved to your account${savedNotice.xpGranted > 0 ? ` · ${savedNotice.xpGranted} XP confirmed` : ''}.`
+              : 'Your account already had a completed result for this case, so no extra XP was added.'}
+          </p>
+        )}
       </div>
 
       <div className="case-vitals-banner">
@@ -754,6 +800,7 @@ export default function ScenarioPlayer({ scenario }: Props) {
               onTermClick={handleTermClick}
               onTermSave={handleTermSave}
               scenarioScore={scenarioScore ?? undefined}
+              xp={xpSummary}
             />
           ) : (
             <div className="case-panel p-12 text-center">

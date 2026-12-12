@@ -22,6 +22,8 @@ type Props = {
   errorMessage?: string | null
   /** Shown when save is disabled because the user is not signed in */
   authHint?: string | null
+  placement?: 'anchor' | 'dock'
+  dockBottom?: number
 }
 
 export default function MedicalTermPopover({
@@ -40,6 +42,8 @@ export default function MedicalTermPopover({
   fromCache = false,
   errorMessage = null,
   authHint = null,
+  placement = 'anchor',
+  dockBottom = 0,
 }: Props) {
   const popoverRef = useRef<HTMLDivElement>(null)
   const [moreDetails, setMoreDetails] = useState(false)
@@ -58,7 +62,14 @@ export default function MedicalTermPopover({
   }, [onClose])
 
   useEffect(() => {
+    if (placement === 'dock') return
+    const openedAt = Date.now()
     const handleClickOutside = (e: MouseEvent) => {
+      if (Date.now() - openedAt < 500) return
+      const target = e.target
+      if (target instanceof Element && target.closest('input, textarea, select, [data-daily-guess], [data-vocab-lookup]')) {
+        return
+      }
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         onClose()
       }
@@ -68,7 +79,7 @@ export default function MedicalTermPopover({
       clearTimeout(t)
       document.removeEventListener('mousedown', handleClickOutside)
     }
-  }, [onClose])
+  }, [onClose, placement])
 
   if (!position) return null
 
@@ -102,18 +113,47 @@ export default function MedicalTermPopover({
 
   const pos = getPosition()
 
+  const docked = placement === 'dock'
+
   return (
     <div
       ref={popoverRef}
       data-vocab-popover
-      className="fixed z-50 bg-white dark:bg-[#071A33] rounded-lg shadow-xl border-2 border-primary-200 dark:border-[#14345C] p-3 max-w-sm w-[min(100vw-24px,340px)]"
-      style={{
-        left: `${pos.x}px`,
-        top: `${pos.y}px`,
-        transform: 'translate(-50%, -100%)',
+      role="dialog"
+      aria-label={isSimplify ? 'Simpler explanation' : 'Definition'}
+      className={
+        docked
+          ? 'fixed z-[70] inset-x-0 mx-auto w-full max-w-lg px-3'
+          : 'fixed z-[60] bg-white dark:bg-[#071A33] rounded-2xl shadow-xl border-2 border-primary-200 dark:border-primary-400/40 p-3 max-w-sm w-[min(100vw-24px,340px)]'
+      }
+      style={
+        docked
+          ? { bottom: dockBottom }
+          : {
+              left: `${pos.x}px`,
+              top: `${pos.y}px`,
+              transform: 'translate(-50%, -100%)',
+            }
+      }
+      onMouseDown={(event) => {
+        const target = event.target
+        if (target instanceof Element && target.closest('button, a, input, textarea')) return
+        event.preventDefault()
       }}
       onClick={(e) => e.stopPropagation()}
     >
+      <div
+        className={
+          docked
+            ? 'rounded-t-2xl border-2 border-primary-200 bg-white p-3 shadow-xl dark:border-[#14345C] dark:bg-[#071A33] max-h-[40vh] overflow-y-auto'
+            : ''
+        }
+        style={
+          docked
+            ? { paddingBottom: dockBottom > 0 ? 12 : 'max(12px, env(safe-area-inset-bottom))' }
+            : undefined
+        }
+      >
       <p className="text-[11px] uppercase tracking-wide text-primary-600 dark:text-primary-300 mb-1">
         {isSimplify ? 'SIMPLER EXPLANATION' : 'DEFINITION'}
       </p>
@@ -128,7 +168,7 @@ export default function MedicalTermPopover({
             <p className="text-[11px] text-emerald-800/90 mt-1">Saved definition (shared cache)</p>
           )}
           {!isSimplify && isAIGenerated && !isLoading && !fromCache && (
-            <p className="text-[11px] italic text-amber-800/90 mt-1">AI-generated definition</p>
+            <p className="text-[11px] italic text-slate-600 dark:text-slate-300 mt-1">AI-generated definition</p>
           )}
         </div>
         <button
@@ -196,7 +236,7 @@ export default function MedicalTermPopover({
       )}
 
       {!isSimplify && authHint && !isSaved && (
-        <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 rounded px-2 py-1.5 mb-2">
+        <p className="text-xs text-primary-900 bg-primary-50 border border-primary-200 dark:text-primary-100 dark:bg-primary-900/40 dark:border-primary-400/30 rounded px-2 py-1.5 mb-2">
           {authHint}
         </p>
       )}
@@ -225,6 +265,7 @@ export default function MedicalTermPopover({
         >
           Close
         </button>
+      </div>
       </div>
     </div>
   )

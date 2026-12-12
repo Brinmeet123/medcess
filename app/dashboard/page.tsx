@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Check, Flag } from 'lucide-react'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -6,7 +7,8 @@ import { scoreToLevel } from '@/lib/scoring'
 import { scenarios } from '@/data/scenarios'
 import { orderWithFreeCasesFirst } from '@/lib/caseAccess'
 import { countDistinctCompletedScenarios, getScenarioSummariesForUser } from '@/lib/scenarioMastery'
-import { APP_NAME } from '@/lib/branding'
+import { getPracticeSnapshot } from '@/lib/xpLedger'
+import PracticeXpProgress from '@/components/PracticeXpProgress'
 
 function performanceLevelFromCompleted(avgScore: number, completedCount: number): string {
   if (completedCount === 0) return 'Building foundation'
@@ -23,7 +25,7 @@ export default async function DashboardPage() {
   const { free: freeScenarios, locked: lockedScenarios } = orderWithFreeCasesFirst(scenarios)
   const orderedForDashboard = [...freeScenarios, ...lockedScenarios]
 
-  const [user, scenariosCompleted, summaries] = await Promise.all([
+  const [user, scenariosCompleted, summaries, practice] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.user.id },
       include: {
@@ -32,6 +34,7 @@ export default async function DashboardPage() {
     }),
     countDistinctCompletedScenarios(session.user.id),
     getScenarioSummariesForUser(session.user.id, scenarioIds),
+    getPracticeSnapshot(session.user.id),
   ])
 
   const completedSummaries = scenarioIds
@@ -53,16 +56,50 @@ export default async function DashboardPage() {
     )
   }
 
+  const weeklyCompleted = Math.min(practice.weeklyCount, practice.weeklyGoal)
+  const weeklyGoalMet = weeklyCompleted === practice.weeklyGoal
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <p className="text-sm font-semibold text-primary-800 mb-1">{APP_NAME} · Your learning hub</p>
-      <h1 className="text-3xl font-bold text-slate-900 mb-2">Track Your Progress</h1>
-      <p className="text-slate-600 mb-2">See completed cases, scores, and where to drill next on Medcess.</p>
-      <p className="text-sm text-slate-500 mb-8">Open any scenario below to resume or replay — your best scores stay on record.</p>
+      <h1 className="medcess-display mb-2 text-3xl text-slate-900 dark:text-white">Your progress</h1>
+      <p className="mb-6 text-slate-600 dark:text-slate-300">Jump back into a case or check how far you’ve come.</p>
+
+      <section id="practice-progress" aria-label="Practice progress" className="mb-6 scroll-mt-20 grid gap-3 sm:grid-cols-[3fr_2fr]">
+        <PracticeXpProgress lifetimeXp={practice.lifetimeXp} />
+        <div className="rounded-2xl bg-white p-4 ring-1 ring-inset ring-slate-200 dark:bg-medcess-dark-card dark:ring-medcess-dark-border sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 className="medcess-display flex items-center gap-2 text-base text-primary-900 dark:text-primary-100">
+              {weeklyGoalMet ? (
+                <Check aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <Flag aria-hidden="true" className="h-4 w-4" />
+              )}
+              {weeklyGoalMet ? 'Weekly goal complete!' : 'Weekly goal'}
+            </h2>
+            <p className="text-sm font-bold tabular-nums text-primary-900 dark:text-primary-100">
+              {weeklyCompleted}/{practice.weeklyGoal} activities
+            </p>
+          </div>
+          <div className="mt-3 flex gap-1.5" aria-hidden="true">
+            {Array.from({ length: practice.weeklyGoal }, (_, index) => (
+              <span
+                key={index}
+                className={`h-2.5 flex-1 rounded-full ${index < weeklyCompleted
+                  ? 'bg-primary-600 dark:bg-primary-400'
+                  : 'bg-primary-100 dark:bg-primary-900'
+                }`}
+              />
+            ))}
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            Daily Cases and first-time case completions count. Resets Monday at midnight UTC.
+          </p>
+        </div>
+      </section>
 
       <div className="grid md:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-          <h2 className="text-sm font-semibold text-primary-800 uppercase tracking-wide mb-4">Profile</h2>
+        <div className="rounded-2xl border border-primary-200 bg-white p-6 shadow-sm dark:border-primary-400/25">
+          <h2 className="mb-4 text-sm font-black uppercase tracking-wide text-primary-800 dark:text-primary-200">Profile</h2>
           <dl className="space-y-3 text-sm">
             <div>
               <dt className="text-slate-500">Name</dt>
@@ -83,8 +120,8 @@ export default async function DashboardPage() {
           </dl>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-          <h2 className="text-sm font-semibold text-primary-800 uppercase tracking-wide mb-4">Performance</h2>
+        <div className="rounded-2xl border border-primary-200 bg-white p-6 shadow-sm dark:border-primary-400/25">
+          <h2 className="mb-4 text-sm font-black uppercase tracking-wide text-primary-800 dark:text-primary-200">Performance</h2>
           <dl className="space-y-3 text-sm">
             <div>
               <dt className="text-slate-500">Total score</dt>
@@ -109,7 +146,7 @@ export default async function DashboardPage() {
       </div>
 
       <div className="mt-10">
-        <h2 className="text-sm font-semibold text-primary-800 uppercase tracking-wide mb-4">Scenario progress</h2>
+        <h2 className="medcess-display mb-4 text-xl text-primary-800 dark:text-primary-200">Scenario progress</h2>
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100">
           {orderedForDashboard.map((s) => {
             const sum = summaries.get(s.id)!

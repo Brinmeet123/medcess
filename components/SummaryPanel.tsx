@@ -8,6 +8,7 @@ import VocabText from './VocabText'
 import VocabContextBlock from './VocabContextBlock'
 import { vocab, getVocabTerm } from '@/data/vocab'
 import { APP_NAME } from '@/lib/branding'
+import PracticeXpProgress from './PracticeXpProgress'
 
 type DebriefStructured = {
   summary: string
@@ -51,6 +52,18 @@ type AssessmentResult = {
   source?: string
 }
 
+export type DebriefXp = {
+  confirmed: boolean
+  awardedNow: number
+  potential: number
+  lifetimeXp: number | null
+  level: number | null
+  xpToNext: number | null
+  nextLevelAt: number | null
+  alreadyAwarded?: boolean
+  saveHref?: string
+}
+
 type Props = {
   scenario: Scenario
   assessment: AssessmentResult
@@ -64,14 +77,15 @@ type Props = {
     feedback: string
     rubric: RubricBreakdown
   }
+  xp?: DebriefXp | null
 }
 
 const ratingColors: Record<string, string> = {
   Excellent:
     'bg-green-100 text-green-800 border-green-300 dark:bg-green-950/40 dark:text-green-300 dark:border-green-800/50',
-  Good: 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/50',
+  Good: 'bg-primary-100 text-primary-800 border-primary-200 dark:bg-primary-900/40 dark:text-primary-300 dark:border-primary-400/30',
   'Needs Improvement':
-    'bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50',
+    'bg-slate-100 text-slate-700 border-slate-200 dark:bg-medcess-dark-muted dark:text-slate-200 dark:border-medcess-dark-border',
   Poor: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/50',
 }
 
@@ -92,13 +106,13 @@ function Rubric100Block({
   levelLabel: string
 }) {
   return (
-    <div className="mb-6 rounded-xl border border-teal-200 dark:border-teal-800/50 bg-gradient-to-br from-teal-50 to-slate-50 dark:from-[#071A33] dark:to-[#0a1f3d] p-5 shadow-sm dark:shadow-[0_4px_20px_rgba(0,0,0,0.2)]">
-      <h3 className="mb-2 text-lg font-semibold text-teal-900 dark:text-teal-300">Score</h3>
-      <p className="text-4xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
+    <div className="mb-6 rounded-2xl border border-primary-200 bg-primary-50 p-5 shadow-sm dark:border-primary-400/30 dark:bg-primary-900/40">
+      <h3 className="medcess-display mb-2 text-lg text-primary-900 dark:text-primary-100">Your score</h3>
+      <p className="text-4xl font-black tabular-nums text-slate-900 dark:text-[#F8FAFC]">
         {total}
         <span className="text-2xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/100</span>
       </p>
-      <p className="mt-1 text-sm font-medium text-teal-900 dark:text-teal-300">{levelLabel}</p>
+      <p className="mt-1 text-sm font-bold text-primary-800 dark:text-primary-200">{levelLabel}</p>
       <p className="mb-3 mt-4 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-[#94a3b8]">Rubric</p>
       <ul className="space-y-1.5 text-sm text-slate-700 dark:text-[#CBD5E1]">
         {RUBRIC_ROWS.map(({ key, label }) => (
@@ -132,13 +146,13 @@ function LegacyScenarioRubricBlock({
     { label: 'Efficiency / Question Selection', value: rubric.efficiencyAndQuestionSelection, max: 25 },
   ]
   return (
-    <div className="mb-6 rounded-xl border border-teal-200 dark:border-teal-800/50 bg-gradient-to-br from-teal-50 to-slate-50 dark:from-[#071A33] dark:to-[#0a1f3d] p-5 shadow-sm dark:shadow-[0_4px_20px_rgba(0,0,0,0.2)]">
-      <h3 className="mb-2 text-lg font-semibold text-teal-900 dark:text-teal-300">Score</h3>
-      <p className="text-4xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
+    <div className="mb-6 rounded-2xl border border-primary-200 bg-primary-50 p-5 shadow-sm dark:border-primary-400/30 dark:bg-primary-900/40">
+      <h3 className="medcess-display mb-2 text-lg text-primary-900 dark:text-primary-100">Your score</h3>
+      <p className="text-4xl font-black tabular-nums text-slate-900 dark:text-[#F8FAFC]">
         {score}
         <span className="text-2xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/100</span>
       </p>
-      <p className="mt-1 text-sm font-medium text-teal-900 dark:text-teal-300">{level}</p>
+      <p className="mt-1 text-sm font-bold text-primary-800 dark:text-primary-200">{level}</p>
       {feedback ? (
         <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-[#CBD5E1]">{feedback}</p>
       ) : null}
@@ -182,6 +196,7 @@ export default function SummaryPanel({
   onTermClick,
   onTermSave,
   scenarioScore,
+  xp,
 }: Props) {
   const badges: string[] = []
   if (
@@ -262,7 +277,7 @@ export default function SummaryPanel({
   return (
     <div className="case-panel">
       <VocabContextBlock source="debrief" mode="simplify" scenarioId={scenario.id} text={debriefContext}>
-        <h2 className="mb-2 text-2xl font-bold text-gray-900 dark:text-[#F8FAFC]">Diagnosis report</h2>
+        <h2 className="medcess-display mb-2 text-2xl text-gray-900 dark:text-[#F8FAFC]">Diagnosis report</h2>
         <p className="mb-6 text-sm leading-relaxed text-slate-600 dark:text-[#CBD5E1]">
           {APP_NAME} structured feedback for this run. Each section is limited to a few high-yield points.
         </p>
@@ -282,7 +297,7 @@ export default function SummaryPanel({
           />
         ) : assessment.totalScore != null ? (
           <div className="mb-6 rounded-xl border border-slate-200 dark:border-[#14345C] bg-slate-50 dark:bg-[#071A33] p-4">
-            <h3 className="mb-1 text-lg font-semibold text-slate-900 dark:text-[#F8FAFC]">Score</h3>
+            <h3 className="medcess-display mb-1 text-lg text-slate-900 dark:text-[#F8FAFC]">Score</h3>
             <p className="text-3xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
               {assessment.totalScore}
               <span className="text-xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/{assessment.maxScore ?? 100}</span>
@@ -293,14 +308,50 @@ export default function SummaryPanel({
           </div>
         ) : null}
 
-        <div className="mb-6 rounded-lg border-2 border-primary-200 dark:border-[#14345C] bg-gradient-to-r from-primary-50 to-blue-50 dark:from-[#071A33] dark:to-[#0a1f3d] p-4">
-          <h3 className="mb-3 text-lg font-semibold text-gray-900 dark:text-[#F8FAFC]">Badges</h3>
+        {xp && (
+          <section aria-label="Practice XP" className="mb-6 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="medcess-display text-lg text-slate-900 dark:text-[#F8FAFC]">
+                {xp.confirmed && xp.alreadyAwarded ? 'Practice XP' : 'Case XP'}
+              </h3>
+              {(!xp.confirmed || xp.awardedNow > 0) && (
+                <span className="rounded-full bg-primary-100 px-3 py-1.5 text-sm font-black tabular-nums text-primary-900 dark:bg-primary-800 dark:text-primary-100">
+                  {xp.confirmed ? `+${xp.awardedNow} XP` : `${xp.potential} XP to save`}
+                </span>
+              )}
+            </div>
+            {xp.confirmed ? (
+              <>
+                {xp.alreadyAwarded && (
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    You’ve already earned this case’s XP.
+                  </p>
+                )}
+                {xp.lifetimeXp != null && <PracticeXpProgress lifetimeXp={xp.lifetimeXp} />}
+              </>
+            ) : (
+              <div className="space-y-3 rounded-2xl bg-primary-50 p-4 ring-1 ring-inset ring-primary-200 dark:bg-primary-900/40 dark:ring-primary-800/60">
+                <p className="text-sm text-primary-900 dark:text-primary-100">
+                  Sign in to add this first completion to your level progress.
+                </p>
+                {xp.saveHref && (
+                  <Link href={xp.saveHref} className="medcess-btn-primary inline-flex text-sm !px-4 !py-2">
+                    Save my progress
+                  </Link>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        <div className="mb-6 rounded-lg border-2 border-primary-200 dark:border-[#14345C] bg-primary-50 dark:bg-medcess-dark-muted p-4">
+          <h3 className="medcess-display mb-3 text-lg text-gray-900 dark:text-[#F8FAFC]">Badges</h3>
           {badges.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {badges.map((badge, idx) => (
                 <span
                   key={idx}
-                  className="rounded-full bg-primary-600 dark:bg-primary-500 px-4 py-2 text-sm font-medium text-white shadow-sm"
+                  className="rounded-full bg-primary-700 px-4 py-2 text-sm font-medium text-white shadow-sm"
                 >
                   {badge}
                 </span>
@@ -311,7 +362,7 @@ export default function SummaryPanel({
           )}
         </div>
 
-        <div className="mb-6 rounded-lg border border-purple-200 dark:border-purple-800/50 bg-purple-50 dark:bg-[#071A33] p-4">
+        <div className="mb-6 rounded-lg border border-primary-200 dark:border-primary-800/50 bg-primary-50 dark:bg-[#071A33] p-4">
           <h3 className="mb-3 text-lg font-semibold text-gray-900 dark:text-[#F8FAFC]">Vocabulary</h3>
           <div className="space-y-2">
             <p className="text-sm text-gray-700 dark:text-[#CBD5E1]">
@@ -335,7 +386,7 @@ export default function SummaryPanel({
                         key={term}
                         type="button"
                         onClick={() => onTermClick?.(term)}
-                        className="rounded-md border border-purple-300 dark:border-purple-600 bg-white dark:bg-[#0a1f3d] px-3 py-1 text-sm text-purple-700 dark:text-purple-300 transition hover:bg-purple-100 dark:hover:bg-purple-950/50"
+                        className="rounded-md border border-primary-300 dark:border-primary-600 bg-white dark:bg-[#0a1f3d] px-3 py-1 text-sm text-primary-700 dark:text-primary-300 transition hover:bg-primary-100 dark:hover:bg-primary-900/50"
                       >
                         {termData.display}
                       </button>
@@ -379,8 +430,8 @@ export default function SummaryPanel({
               </ul>
             )}
           </div>
-          <div className="rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/30 p-4">
-            <h3 className="mb-2 text-base font-semibold text-amber-900 dark:text-amber-300">What You Missed</h3>
+          <div className="rounded-xl border border-primary-200 bg-primary-50 dark:border-primary-400/30 dark:bg-primary-900/40 p-4">
+            <h3 className="mb-2 text-base font-semibold text-primary-900 dark:text-primary-100">What You Missed</h3>
             {missedCombined.length === 0 ? (
               <p className="text-sm text-slate-600 dark:text-[#CBD5E1]">No major gaps flagged.</p>
             ) : (
@@ -427,25 +478,22 @@ export default function SummaryPanel({
           </div>
         ) : null}
 
-        <div className="mt-8 space-y-4">
-          <div className="rounded-xl border border-primary-200 dark:border-[#14345C] bg-primary-50/60 dark:bg-[#071A33] p-5">
-            <p className="font-semibold text-slate-900 dark:text-[#F8FAFC]">What do you want to do next?</p>
+        <div className="mt-8">
+          <div className="rounded-2xl border border-primary-200 bg-primary-900 p-5 text-white dark:border-primary-400/30">
+            <p className="medcess-display text-lg">What next?</p>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <Link href="/scenarios" className="medcess-btn-primary flex-1 text-center text-sm">
+                Play another case
+              </Link>
               <button
                 type="button"
                 onClick={() => {
                   window.location.href = `/scenarios/${scenario.id}`
                 }}
-                className="btn-press flex-1 rounded-lg border border-primary-300 dark:border-primary-600 bg-white dark:bg-[#0a1f3d] px-4 py-3 text-center text-sm font-semibold text-primary-800 dark:text-primary-300 shadow-sm transition hover:bg-primary-50 dark:hover:bg-primary-950/40"
+                className="btn-press flex-1 rounded-xl border-2 border-primary-300 px-4 py-3 text-center text-sm font-bold text-white hover:bg-primary-800"
               >
-                Try again to improve score
+                Try this case again
               </button>
-              <Link
-                href="/scenarios"
-                className="btn-press flex-1 rounded-lg bg-primary-600 px-4 py-3 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700"
-              >
-                Pick another case
-              </Link>
             </div>
           </div>
         </div>

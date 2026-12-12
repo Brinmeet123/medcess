@@ -88,16 +88,16 @@ export default function ScenarioList({ scenarios, progressByScenario = {} }: Pro
       <SimulatorHelpButton libraryPage />
 
       <div className="mb-8">
-        <p className="text-sm font-semibold text-primary-700 mb-2">{APP_NAME} case library</p>
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Choose a patient case</h1>
-        <p className="text-lg text-slate-700 mb-2 max-w-2xl">Pick a scenario to practice clinical reasoning.</p>
+        <p className="medcess-section-label mb-2">{APP_NAME}</p>
+        <h1 className="medcess-display mb-2 text-3xl text-primary-900 dark:text-white">Choose what to play</h1>
+        <p className="mb-2 max-w-2xl text-lg text-slate-700">Pick a case, work the clues, and see your score.</p>
         <p className="text-sm text-slate-600 mb-8 max-w-2xl">
           You&apos;ll ask questions, gather clues, order tests, and make the call — then see how you did.
         </p>
 
         <div className="flex flex-col gap-4 mb-6">
           <div>
-            <label htmlFor="case-search" className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="case-search" className="mb-2 block text-sm font-bold text-primary-900 dark:text-primary-100">
               Search cases
             </label>
             <input
@@ -106,7 +106,7 @@ export default function ScenarioList({ scenarios, progressByScenario = {} }: Pro
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Title, specialty, keywords…"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+              className="medcess-input"
               autoComplete="off"
             />
           </div>
@@ -117,14 +117,14 @@ export default function ScenarioList({ scenarios, progressByScenario = {} }: Pro
             </div>
 
             <div className="flex-1">
-              <label htmlFor="difficulty" className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="difficulty" className="mb-2 block text-sm font-bold text-primary-900 dark:text-primary-100">
                 Difficulty
               </label>
               <select
                 id="difficulty"
                 value={selectedDifficulty}
                 onChange={(e) => setSelectedDifficulty(e.target.value as ScenarioDifficulty | 'all')}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+                className="medcess-input"
               >
                 <option value="all">All difficulties</option>
                 <option value="Beginner">Easy (Beginner)</option>

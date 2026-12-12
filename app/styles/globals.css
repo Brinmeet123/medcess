@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Medcess Fredoka';
+  src: url('/brand/fredoka-semibold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+/* Keep display line spacing consistent when responsive font-size utilities change the size. */
+:is(h1, h2, h3, p).medcess-display {
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
 :root {
   --medcess-cyan: #14b8ff;
   --medcess-bright: #149cff;
@@ -43,15 +58,8 @@ body {
     text-wrap: balance;
   }
 
-  .text-gradient-medcess {
-    background: linear-gradient(90deg, #14b8ff 0%, #149cff 45%, #1e5bff 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
   .bg-gradient-medcess {
-    background: linear-gradient(90deg, #14b8ff 0%, #149cff 45%, #1e5bff 100%);
+    background: linear-gradient(90deg, var(--medcess-royal), #1849d4);
   }
 
   .border-gradient-medcess {
@@ -97,31 +105,36 @@ body {
     -webkit-user-select: text;
     user-select: text;
   }
+
+  main {
+    padding-bottom: var(--vocab-dock-offset, 0px);
+  }
 }
 
 @layer components {
   .medcess-card {
-    @apply rounded-2xl border border-slate-200/90 bg-white shadow-medcess-sm transition-shadow duration-200 hover:shadow-medcess;
-    @apply dark:bg-medcess-dark-card dark:border-medcess-dark-border dark:shadow-none dark:hover:shadow-[0_4px_24px_-4px_rgba(20,184,255,0.15)];
+    @apply rounded-2xl border border-slate-200/90 bg-white shadow-sm transition-shadow duration-200 hover:border-primary-200 hover:shadow-medcess-sm;
+    @apply dark:bg-medcess-dark-card dark:border-medcess-dark-border dark:shadow-none dark:hover:border-primary-500/40;
   }
 
   .medcess-btn-primary {
-    @apply btn-press inline-flex items-center justify-center rounded-xl bg-gradient-medcess px-6 py-3 font-semibold text-white shadow-medcess transition-all duration-200 hover:shadow-medcess-glow hover:brightness-105;
+    @apply btn-press inline-flex items-center justify-center rounded-xl border-b-4 border-primary-800 bg-primary-600 px-6 py-3 font-bold text-white shadow-medcess-sm transition-all duration-200 hover:bg-primary-700 active:translate-y-0.5;
+    @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-300;
   }
 
   .medcess-btn-secondary {
-    @apply btn-press inline-flex items-center justify-center rounded-xl border-2 border-primary-200 bg-white px-6 py-3 font-semibold text-primary-700 transition-all duration-200 hover:border-primary-300 hover:bg-primary-50;
-    @apply dark:border-[#14345C] dark:bg-medcess-dark-card dark:text-[#F8FAFC] dark:hover:bg-medcess-dark-muted dark:hover:border-primary-500/50;
+    @apply btn-press inline-flex items-center justify-center rounded-xl border-2 border-primary-200 bg-white px-6 py-3 font-bold text-primary-900 transition-all duration-200 hover:border-primary-300 hover:bg-primary-50;
+    @apply dark:border-medcess-dark-border dark:bg-medcess-dark-card dark:text-primary-100 dark:hover:bg-medcess-dark-muted;
   }
 
   .medcess-nav-link {
-    @apply text-medcess-navy/80 hover:text-primary-600 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200;
-    @apply dark:text-[#CBD5E1] dark:hover:text-primary-400;
+    @apply rounded-xl px-3 py-2 text-sm font-bold text-medcess-navy/80 transition-colors duration-200 hover:bg-primary-50 hover:text-primary-700;
+    @apply dark:text-slate-200 dark:hover:bg-medcess-dark-muted dark:hover:text-primary-200;
   }
 
   .medcess-section-label {
-    @apply text-sm font-semibold uppercase tracking-wide text-primary-600;
-    @apply dark:text-primary-400;
+    @apply text-sm font-black uppercase tracking-wide text-primary-700;
+    @apply dark:text-primary-300;
   }
 
   .medcess-divider {
@@ -130,8 +143,8 @@ body {
   }
 
   .medcess-input {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-medcess-navy shadow-sm transition duration-200 placeholder:text-slate-400 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-400/25;
-    @apply dark:border-medcess-dark-border dark:bg-medcess-dark-muted dark:text-[#F8FAFC] dark:placeholder:text-[#94a3b8] dark:focus:border-primary-400 dark:focus:ring-primary-400/30;
+    @apply w-full rounded-xl border-2 border-primary-200 bg-white px-4 py-2.5 text-slate-950 shadow-sm transition duration-200 placeholder:text-slate-500 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-200;
+    @apply dark:border-medcess-dark-border dark:bg-medcess-dark-bg dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-primary-400 dark:focus:ring-primary-500/30;
   }
 
   .medcess-surface {
@@ -146,29 +159,34 @@ body {
     @apply bg-white dark:bg-medcess-dark-card border-slate-200 dark:border-medcess-dark-border;
   }
 
-  /* Transparent PNG logo — never pick up card/surface backgrounds */
-  .medcess-logo-wrap,
-  .medcess-logo-img {
-    background: transparent !important;
+  .medcess-display,
+  .medcess-wordmark {
+    font-family: 'Medcess Fredoka', var(--font-inter, system-ui), sans-serif;
+    font-weight: 600;
   }
 
-  html.dark .medcess-logo-glow-host .medcess-logo-img {
+  .medcess-wordmark {
+    letter-spacing: -0.025em;
+    line-height: 1;
+    color: var(--medcess-navy);
+  }
+
+  html.dark .medcess-wordmark {
+    color: #d6f0ff;
+  }
+
+  html.dark .medcess-logo-glow-host .medcess-logo-mark {
     filter: drop-shadow(0 0 10px rgba(20, 184, 255, 0.35))
       drop-shadow(0 0 22px rgba(30, 91, 255, 0.2));
   }
 
-  html.dark .medcess-logo-wrap:not(.medcess-logo-glow-host) .medcess-logo-img {
-    filter: drop-shadow(0 0 6px rgba(20, 184, 255, 0.28));
-  }
-
   .case-panel {
-    @apply bg-white dark:bg-[#071A33] rounded-lg shadow-md dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] p-6 mb-6 border border-transparent dark:border-[#14345C];
+    @apply mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-slate-800 shadow-sm dark:border-slate-700 dark:bg-[#071A33] dark:text-slate-100;
   }
 
   .case-vitals-banner {
-    @apply mb-6 rounded-lg border p-4;
-    @apply bg-primary-50 border-primary-200;
-    @apply dark:bg-[#071A33] dark:border-[#14345C];
+    @apply mb-6 rounded-2xl border border-slate-200 bg-white p-4 text-slate-800;
+    @apply dark:border-slate-700 dark:bg-[#0a1f3d] dark:text-slate-100;
   }
 
   .case-vitals-banner h3 {

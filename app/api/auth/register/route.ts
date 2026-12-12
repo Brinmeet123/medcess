@@ -8,6 +8,7 @@ import {
 import { prisma } from '@/lib/prisma'
 import { getResend, getResendFromAddress, warnIfDefaultFromInProduction } from '@/lib/resend'
 import { APP_NAME, EMAIL_TEAM_SIGNOFF, TAGLINE_SHORT } from '@/lib/branding'
+import { passwordSchema } from '@/lib/passwordValidation'
 
 function registerErrorResponse(e: unknown): { error: string; status: number } {
   console.error('register error:', e)
@@ -59,7 +60,7 @@ const registerSchema = z.object({
     .max(32)
     .regex(/^[a-zA-Z0-9_]+$/, 'Username may only contain letters, numbers, and underscores'),
   email: z.string().trim().email('Invalid email'),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  password: passwordSchema,
 })
 
 export async function POST(req: Request) {

@@ -1,6 +1,6 @@
 'use client'
 
-import { APP_NAME } from '@/lib/branding'
+import MedcessLogo from '@/components/MedcessLogo'
 import { THEME_INIT_SCRIPT } from '@/lib/theme'
 
 /**
@@ -21,8 +21,8 @@ export default function GlobalError({
       </head>
       <body className="min-h-screen bg-white dark:bg-[#020817] text-medcess-navy dark:text-[#F8FAFC] flex items-center justify-center p-6">
         <div className="max-w-md text-center">
-          <p className="text-sm font-semibold text-gradient-medcess mb-2">{APP_NAME}</p>
-          <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
+          <MedcessLogo size="sm" href={null} className="mb-2" />
+          <h2 className="medcess-display mb-2 text-xl">Something went wrong</h2>
           <p className="text-sm text-slate-600 dark:text-[#CBD5E1] mb-6">
             {error.message || 'Please refresh the page.'}
           </p>

@@ -12,7 +12,7 @@ export default function LoginPage() {
           <div className="flex justify-center mb-4">
             <MedcessLogo size="lg" variant="full" href="/" glow />
           </div>
-          <h1 className="text-3xl font-bold text-medcess-navy tracking-tight">Welcome back</h1>
+          <h1 className="medcess-display text-3xl text-primary-900 dark:text-white">Welcome back</h1>
           <p className="text-slate-600 mt-2 max-w-md mx-auto">{TAGLINE_SHORT}</p>
           <p className="text-sm text-slate-500 mt-2">Sign in to save progress, scores, and vocabulary across devices.</p>
           <p className="text-sm text-slate-500 mt-2">After you sign in, you&apos;ll land where you can pick up cases or open your dashboard.</p>

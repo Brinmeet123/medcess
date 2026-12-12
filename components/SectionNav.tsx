@@ -61,7 +61,7 @@ function tabButtonClasses(opts: {
     return `${base} bg-slate-100/95 dark:bg-[#020817] text-slate-400 dark:text-slate-500 opacity-[0.72] cursor-not-allowed font-medium`
   }
   if (isActive) {
-    return `${base} bg-primary-100 dark:bg-primary-900/50 text-primary-900 dark:text-[#F8FAFC] font-bold cursor-pointer border-b-primary-600 dark:border-b-primary-400`
+    return `${base} bg-primary-100 text-primary-900 font-black cursor-pointer border-b-primary-600 dark:bg-primary-800 dark:text-primary-100 dark:border-b-primary-400`
   }
   if (isCompleted) {
     return `${base} bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold cursor-pointer hover:bg-emerald-100/90 dark:hover:bg-emerald-950/60`

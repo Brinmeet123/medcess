@@ -9,7 +9,7 @@ export default function ScenariosError({
 }) {
   return (
     <div className="mx-auto flex min-h-[40vh] max-w-lg flex-col items-center justify-center gap-4 px-4 py-12 text-center">
-      <h2 className="text-xl font-semibold text-gray-900">Could not load scenarios</h2>
+      <h2 className="medcess-display text-xl text-gray-900">Could not load scenarios</h2>
       <p className="text-sm text-gray-600">{error.message || 'An unexpected error occurred.'}</p>
       <div className="flex flex-wrap items-center justify-center gap-3">
         <button

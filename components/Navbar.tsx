@@ -7,11 +7,12 @@ import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import AIUsageHeaderIndicator from '@/components/AIUsageHeaderIndicator'
 import MedcessLogo from '@/components/MedcessLogo'
+import NavbarXpChip from '@/components/NavbarXpChip'
 import ThemeToggle from '@/components/ThemeToggle'
 
 const navLinks = [
   { href: '/', label: 'Home' },
-  { href: '/scenarios', label: 'Scenarios' },
+  { href: '/scenarios', label: 'Cases' },
   { href: '/vocab', label: 'Vocab' },
   { href: '/about', label: 'About' },
 ] as const
@@ -21,12 +22,16 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
-    <nav className="sticky top-0 z-50 bg-white/95 dark:bg-[#020817]/95 backdrop-blur-md border-b border-slate-200/90 dark:border-[#14345C] shadow-medcess-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          <MedcessLogo size="md" variant="full" className="shrink-0 bg-transparent" />
+    <nav className="sticky top-0 z-40 bg-white/95 dark:bg-[#020817]/95 backdrop-blur-md border-b border-primary-100 dark:border-primary-400/20 shadow-medcess-sm">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <MedcessLogo size="sm" variant="compact" showWordmark={false} className="shrink-0 sm:hidden" />
+            <MedcessLogo size="md" variant="full" className="hidden shrink-0 bg-transparent sm:inline-flex" />
+            <NavbarXpChip />
+          </div>
 
-          <div className="hidden md:flex items-center space-x-1">
+          <div className="hidden min-w-0 items-center space-x-1 md:flex">
             {navLinks.map(({ href, label }) => (
               <Link key={href} href={href} className="medcess-nav-link">
                 {label}
@@ -58,18 +63,18 @@ export default function Navbar() {
                 </button>
               </div>
             ) : (
-              <Link href="/login" className="medcess-btn-primary text-sm !py-2 !px-4 ml-2">
-                Login / Sign Up
+              <Link href="/login" className="medcess-btn-primary ml-2 !px-4 !py-2 text-sm">
+                Sign in
               </Link>
             )}
           </div>
 
-          <div className="flex items-center gap-2 md:hidden">
-            <AIUsageHeaderIndicator className="flex shrink-0" />
+          <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+            <AIUsageHeaderIndicator className="hidden sm:flex shrink-0" />
             <ThemeToggle compact />
             <button
               type="button"
-              className="btn-press p-2 rounded-xl text-medcess-navy hover:bg-primary-50 border border-slate-200"
+              className="btn-press rounded-xl border border-primary-200 p-2 text-primary-900 hover:bg-primary-50 dark:border-primary-400/30 dark:text-primary-100 dark:hover:bg-primary-900"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
@@ -123,10 +128,10 @@ export default function Navbar() {
             ) : (
               <Link
                 href="/login"
-                className="block mx-3 mt-2 medcess-btn-primary text-center text-sm"
+                className="medcess-btn-primary mx-3 mt-2 block text-center text-sm"
                 onClick={() => setMobileOpen(false)}
               >
-                Login / Sign Up
+                Sign in
               </Link>
             )}
           </div>

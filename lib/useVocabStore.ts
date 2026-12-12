@@ -12,6 +12,9 @@ import {
   type VocabStorageV2,
 } from '@/src/lib/vocabStorage'
 import { isPlaceholderVocabDefinition } from '@/src/lib/vocabDefinitionQuality'
+import { normalizeVocabTerm } from '@/lib/vocabNormalize'
+
+export type VocabSaveResult = 'saved' | 'auth' | 'invalid' | 'failed'
 
 export type EnrichedSavedTerm = {
   saved: import('@/src/types/medicalTerm').SavedVocabTerm
@@ -23,20 +26,43 @@ type ApiVocabRow = {
   term: string
   definition: string
   createdAt: string
+  scenarioId?: string | null
+  scenarioTitle?: string | null
 }
 
 function apiRowToSaved(row: ApiVocabRow): import('@/src/types/medicalTerm').SavedVocabTerm {
-  const key = normalizeLookupKey(row.term)
+  const key = normalizeVocabTerm(row.term)
   const lookup = lookupMedicalTerm(key) || lookupMedicalTerm(row.term)
-  const termId = lookup?.id ?? `db:${row.id}`
+  const termId = lookup?.id ?? `norm:${key}`
   return {
     id: row.id,
     termId,
     savedAt: row.createdAt,
     mastered: false,
-    sourceLabel: lookup ? undefined : row.term,
-    sourceDefinition: lookup ? undefined : row.definition,
+    sourceLabel: row.term,
+    sourceDefinition: row.definition,
+    scenarioId: row.scenarioId ?? null,
+    scenarioTitle: row.scenarioTitle ?? null,
   }
+}
+
+export function savedTermMatches(
+  saved: import('@/src/types/medicalTerm').SavedVocabTerm,
+  term: Pick<MedicalTerm, 'id' | 'term' | 'normalizedTerm' | 'synonyms'>
+): boolean {
+  if (saved.termId === term.id) return true
+  const keys = new Set(
+    [term.term, term.normalizedTerm, ...(term.synonyms ?? [])]
+      .map((value) => normalizeVocabTerm(value))
+      .filter(Boolean)
+  )
+  const label = normalizeVocabTerm(saved.sourceLabel || '')
+  if (label && keys.has(label)) return true
+  if (saved.termId.startsWith('norm:')) {
+    const key = normalizeVocabTerm(saved.termId.slice('norm:'.length))
+    if (key && keys.has(key)) return true
+  }
+  return false
 }
 
 export function useVocabStore() {
@@ -96,34 +122,41 @@ export function useVocabStore() {
   }, [data, isLoaded, isAuthed])
 
   const saveMedicalTerm = useCallback(
-    async (term: MedicalTerm): Promise<boolean> => {
-      if (!isAuthed) return false
+    async (term: MedicalTerm, context?: { scenarioId?: string }): Promise<VocabSaveResult> => {
+      if (!isAuthed) return 'auth'
 
       const definition = term.shortDefinition || term.definition
-      if (isPlaceholderVocabDefinition(definition)) return false
+      if (isPlaceholderVocabDefinition(definition)) return 'invalid'
 
-      const res = await fetch('/api/vocab', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          term: term.term,
-          definition: term.shortDefinition || term.definition,
-        }),
-      })
+      let res: Response
+      try {
+        res = await fetch('/api/vocab', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            term: term.term,
+            definition,
+            scenarioId: context?.scenarioId,
+          }),
+        })
+      } catch {
+        return 'failed'
+      }
 
-      if (!res.ok) return false
+      if (res.status === 401) return 'auth'
+      if (!res.ok) return 'failed'
 
       const row = (await res.json()) as ApiVocabRow
       const base = apiRowToSaved(row)
       const saved: import('@/src/types/medicalTerm').SavedVocabTerm = {
         ...base,
         termId: term.id,
-        sourceLabel: term.term,
-        sourceDefinition: term.shortDefinition || term.definition,
+        sourceLabel: normalizeVocabTerm(term.term) || term.term,
+        sourceDefinition: definition,
       }
 
       setData((prev) => {
-        const rest = prev.saved.filter((s) => s.id !== saved.id && s.termId !== term.id)
+        const rest = prev.saved.filter((savedRow) => savedRow.id !== saved.id && !savedTermMatches(savedRow, term))
         const nextSaved = [saved, ...rest]
         return {
           ...prev,
@@ -136,15 +169,23 @@ export function useVocabStore() {
         }
       })
 
-      return true
+      return 'saved'
     },
     [isAuthed]
   )
 
   const hasTermId = useCallback(
     (termId: string): boolean => {
-      return data.saved.some((s) => s.termId === termId)
+      const term = getMedicalTermById(termId)
+      return data.saved.some((saved) =>
+        term ? savedTermMatches(saved, term) : saved.termId === termId
+      )
     },
+    [data.saved]
+  )
+
+  const hasSavedTerm = useCallback(
+    (term: MedicalTerm): boolean => data.saved.some((saved) => savedTermMatches(saved, term)),
     [data.saved]
   )
 
@@ -213,6 +254,7 @@ export function useVocabStore() {
   return {
     saveMedicalTerm,
     hasTermId,
+    hasSavedTerm,
     remove,
     removeByTermId,
     setMastered,

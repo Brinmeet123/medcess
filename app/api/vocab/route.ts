@@ -1,13 +1,23 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { scenarios } from '@/data/scenarios'
 import { normalizeVocabTerm } from '@/lib/vocabNormalize'
 import { z } from 'zod'
 
 const postSchema = z.object({
   term: z.string().trim().min(1).max(500),
   definition: z.string().trim().min(1).max(8000),
+  scenarioId: z.string().trim().min(1).max(200).optional().nullable(),
 })
+
+function scenarioTitle(scenarioId: string | null | undefined): string | null {
+  if (!scenarioId) return null
+  if (scenarioId.startsWith('daily:')) {
+    return `Daily Case · ${scenarioId.slice('daily:'.length)} UTC`
+  }
+  return scenarios.find((scenario) => scenario.id === scenarioId)?.title ?? null
+}
 
 export async function GET() {
   const session = await auth()
@@ -20,7 +30,12 @@ export async function GET() {
     orderBy: { createdAt: 'desc' },
   })
 
-  return NextResponse.json(rows)
+  return NextResponse.json(
+    rows.map((row) => ({
+      ...row,
+      scenarioTitle: scenarioTitle(row.scenarioId),
+    }))
+  )
 }
 
 export async function POST(req: Request) {
@@ -36,13 +51,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid term or definition.' }, { status: 400 })
     }
 
-    const { term: rawTerm, definition } = parsed.data
+    const { term: rawTerm, definition, scenarioId } = parsed.data
     const termKey = normalizeVocabTerm(rawTerm)
     if (!termKey) {
       return NextResponse.json({ error: 'Invalid term.' }, { status: 400 })
     }
 
-    const displayTerm = rawTerm.trim()
+    const caseId = scenarioId?.trim() || null
 
     const row = await prisma.vocab.upsert({
       where: {
@@ -55,13 +70,15 @@ export async function POST(req: Request) {
         userId: session.user.id,
         term: termKey,
         definition,
+        scenarioId: caseId,
       },
       update: {
         definition,
+        ...(caseId ? { scenarioId: caseId } : {}),
       },
     })
 
-    return NextResponse.json(row, { status: 201 })
+    return NextResponse.json({ ...row, scenarioTitle: scenarioTitle(row.scenarioId) }, { status: 201 })
   } catch (e) {
     console.error('vocab POST:', e)
     return NextResponse.json({ error: 'Failed to save vocabulary.' }, { status: 500 })

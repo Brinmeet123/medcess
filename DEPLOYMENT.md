@@ -62,6 +62,8 @@ Add these in Vercel Dashboard → Project Settings → Environment Variables (se
 
 **Migrations:** Run `npm run db:deploy` when deploying schema changes — not as part of `npm run build`.
 
+The practice XP / Daily Case migration (`20261211190000_practice_xp_daily_case`) is additive. Apply it once to production before serving the release that reads `XpAward` and `DailyCaseAttempt`. It backfills first-completion XP from existing completed attempts and does not delete users, scores, attempts, or vocabulary. Re-running the backfill statement is safe (`ON CONFLICT DO NOTHING`). Daily Case dates are added in `data/dailyCases.ts`, not in the database.
+
 ### Option 2: Docker Deployment
 
 Deploy using Docker containers.

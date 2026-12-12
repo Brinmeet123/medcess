@@ -22,9 +22,25 @@ model User {
   totalScore Int      @default(0)
   streak     Int      @default(0)
 
-  vocab    Vocab[]
-  progress ScenarioProgress[]
-  attempts ScenarioAttempt[]
+  vocab               Vocab[]
+  progress            ScenarioProgress[]
+  attempts            ScenarioAttempt[]
+  passwordResetTokens PasswordResetToken[]
+  xpAwards            XpAward[]
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 /// Daily AI usage per actor (registered user id or `guest:<sessionId>`).
@@ -70,11 +86,66 @@ model Vocab {
   term       String
   definition String
   userId     String
+  /// Case or daily puzzle the term was highlighted in, when the client sent one.
+  scenarioId String?
   createdAt  DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, term])
+}
+
+/// One row per learner and awardable activity. The unique key stops double grants.
+model XpAward {
+  id          String   @id @default(cuid())
+  userId      String
+  activityKey String
+  amount      Int
+  awardedAt   DateTime @default(now())
+  /// When the activity was completed. Backfill uses the original attempt time.
+  earnedAt    DateTime
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, activityKey])
+  @@index([userId, earnedAt])
+}
+
+/// Shared daily puzzle attempt. ownerKey is a user id or `guest:<sessionId>`.
+/// puzzleDate stays on the row so midnight UTC cannot swap the puzzle mid-attempt.
+model DailyCaseAttempt {
+  id              String    @id @default(cuid())
+  ownerKey        String
+  puzzleId        String
+  puzzleDate      String
+  guesses         Json
+  revealedClues   Int       @default(1)
+  status          String    @default("in_progress")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  finishedAt      DateTime?
+  version         Int       @default(0)
+  claimedAt       DateTime?
+  claimedByUserId String?
+
+  @@unique([ownerKey, puzzleDate])
+  @@index([ownerKey, status])
+  @@index([puzzleDate])
+}
+
+/// Server-scored full-case result for a guest browser, claimed at most once onto an account.
+model GuestCaseCompletion {
+  id              String    @id @default(cuid())
+  guestKey        String
+  scenarioId      String
+  score           Int
+  feedback        String?
+  rubric          Json?
+  createdAt       DateTime  @default(now())
+  claimedAt       DateTime?
+  claimedByUserId String?
+
+  @@unique([guestKey, scenarioId])
+  @@index([guestKey])
 }
 
 /// Globally shared medical vocabulary cache (AI-generated or manually curated).

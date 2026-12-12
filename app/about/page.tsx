@@ -5,8 +5,8 @@ export default function AboutPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <p className="medcess-section-label mb-2">What this is</p>
-      <h1 className="text-4xl font-bold text-medcess-navy mb-3">
-        About <span className="text-gradient-medcess">{APP_NAME}</span>
+      <h1 className="medcess-display mb-3 text-3xl text-primary-900 dark:text-white sm:text-4xl">
+        About <span className="medcess-wordmark">{APP_NAME}</span>
       </h1>
       <p className="text-lg text-slate-700 mb-6">
         A safe place to practice clinical thinking — no real patients, no grades that follow you.
@@ -20,14 +20,14 @@ export default function AboutPage() {
           feedback. For learning only.
         </p>
 
-        <h2 className="text-2xl font-semibold text-gray-900 mt-8 mb-4">Who it&apos;s for</h2>
+        <h2 className="medcess-display text-2xl text-gray-900 mt-8 mb-4">Who it&apos;s for</h2>
         <ul className="list-disc list-inside text-gray-700 mb-4 space-y-2">
           <li>High school students exploring medicine</li>
           <li>Pre-med learners stacking clinical reps</li>
           <li>Anyone curious how workups are sequenced</li>
         </ul>
 
-        <h2 className="text-2xl font-semibold text-gray-900 mt-8 mb-4">What you do</h2>
+        <h2 className="medcess-display text-2xl text-gray-900 mt-8 mb-4">What you do</h2>
         <ul className="list-disc list-inside text-gray-700 mb-4 space-y-2">
           <li>History with a scripted patient</li>
           <li>Exam by system</li>
@@ -36,7 +36,7 @@ export default function AboutPage() {
           <li>Debrief tied to the rubric</li>
         </ul>
 
-        <h2 className="text-2xl font-semibold text-gray-900 mt-8 mb-4">Note</h2>
+        <h2 className="medcess-display text-2xl text-gray-900 mt-8 mb-4">Note</h2>
         <p className="text-gray-700 mb-4">
           Inspired by tools like Full Code and Body Interact; scenarios here are original and simplified for teaching.
         </p>
@@ -57,7 +57,7 @@ export default function AboutPage() {
             href="/scenarios"
             className="medcess-btn-primary inline-block"
           >
-            Choose a case →
+            Play a case
           </Link>
         </div>
       </div>

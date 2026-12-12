@@ -10,7 +10,7 @@ export default function Error({
 }) {
   return (
     <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-      <h2 className="text-xl font-semibold text-gray-900">Something went wrong</h2>
+      <h2 className="medcess-display text-xl text-gray-900">Something went wrong</h2>
       <p className="text-sm text-gray-600">{error.message || 'An unexpected error occurred.'}</p>
       {error.digest ? (
         <p className="text-xs text-gray-400">Reference: {error.digest}</p>
