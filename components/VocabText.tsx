@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
+import { useState, useMemo, useRef, useEffect, useCallback, type CSSProperties } from 'react'
 import { useSession } from 'next-auth/react'
 import type { VocabTerm } from '@/data/vocab'
 import { getMedicalChatSpans, type MedicalChatSpan } from '@/lib/medicalChatSpans'
@@ -180,12 +180,11 @@ export default function VocabText({ text, onTermClick, onTermSave }: Props) {
           <div className="fixed inset-0 z-40" aria-hidden onClick={closePopover} />
 
           <div
-            className="fixed z-50 max-w-sm rounded-lg border border-emerald-200/90 bg-white p-4 shadow-xl"
+            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-xl border border-emerald-200/90 bg-white p-4 shadow-xl md:inset-x-auto md:bottom-auto md:left-[var(--term-anchor-x)] md:top-[var(--term-anchor-y)] md:mx-0 md:max-w-sm md:-translate-x-1/2 md:translate-y-[calc(-100%_-_12px)]"
             style={{
-              left: `${popoverPosition.x}px`,
-              top: `${popoverPosition.y}px`,
-              transform: 'translate(-50%, calc(-100% - 12px))',
-            }}
+              '--term-anchor-x': `${popoverPosition.x}px`,
+              '--term-anchor-y': `${popoverPosition.y}px`,
+            } as CSSProperties}
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
@@ -199,7 +198,7 @@ export default function VocabText({ text, onTermClick, onTermSave }: Props) {
                   <button
                     type="button"
                     onClick={closePopover}
-                    className="text-gray-400 hover:text-gray-600"
+                    className="-mr-1 -mt-1 grid size-11 shrink-0 place-items-center rounded-lg text-xl text-slate-600 hover:bg-slate-100 hover:text-slate-800 md:size-8"
                     aria-label="Close"
                   >
                     ×
@@ -238,7 +237,7 @@ export default function VocabText({ text, onTermClick, onTermSave }: Props) {
                   <button
                     type="button"
                     onClick={closePopover}
-                    className="text-gray-400 hover:text-gray-600"
+                    className="-mr-1 -mt-1 grid size-11 shrink-0 place-items-center rounded-lg text-xl text-slate-600 hover:bg-slate-100 hover:text-slate-800 md:size-8"
                     aria-label="Close"
                   >
                     ×

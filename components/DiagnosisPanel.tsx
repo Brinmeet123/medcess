@@ -9,7 +9,6 @@ import VocabText from './VocabText'
 import NextStepGuidance from './ux/NextStepGuidance'
 import { getScenarioSectionGuidanceLine } from './ux/ScenarioSectionHeader'
 import CatalogBrowseLayout from './catalog/CatalogBrowseLayout'
-import CatalogCategorySidebar from './catalog/CatalogCategorySidebar'
 import CatalogSectionHeader from './catalog/CatalogSectionHeader'
 
 type DifferentialItem = {
@@ -168,79 +167,55 @@ export default function DiagnosisPanel({
   const renderDiagnosisCard = (dx: DiagnosisItem) => (
     <div
       key={dx.id}
-      className="border-2 rounded-lg p-4 border-gray-200 dark:border-[#14345C] bg-white dark:bg-[#0a1f3d] hover:border-primary-200 dark:hover:border-primary-600 transition-colors"
+      className="space-y-1.5 border-b border-slate-200 py-2.5 dark:border-[#14345C] last:border-b-0 sm:py-3"
     >
-      <div className="flex justify-between items-start">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h3 className="font-medium text-gray-900 dark:text-[#F8FAFC]">{dx.name}</h3>
-            <span className="px-2 py-0.5 bg-gray-100 dark:bg-[#14345C] text-gray-700 dark:text-[#CBD5E1] text-xs rounded">
-              {dx.category}
-            </span>
-            {dx.common && (
-              <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs rounded">
-                Common
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-gray-600 dark:text-[#CBD5E1] mb-1">
-            <VocabText text={dx.brief} onTermClick={onTermClick} onTermSave={onTermSave} />
-          </p>
-          <p className="text-xs text-gray-500 dark:text-[#94a3b8]">
-            Clues: {dx.typicalClues.join(', ')}
-          </p>
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h3 className="break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100 sm:text-base">{dx.name}</h3>
+          {dx.common && <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">Common</p>}
         </div>
         <button
           type="button"
           onClick={() => handleAddToDifferential(dx.id)}
-          className="ml-4 px-4 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 transition text-sm whitespace-nowrap"
+          className="min-h-11 shrink-0 whitespace-nowrap rounded-lg bg-primary-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#071A33]"
         >
           Add to DDx
         </button>
       </div>
+      <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+        <VocabText text={dx.brief} onTermClick={onTermClick} onTermSave={onTermSave} />
+      </p>
+      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+        Clues: {dx.typicalClues.join(', ')}
+      </p>
     </div>
   )
 
   const listContent = groupedDiagnoses.map((group) => (
     <div key={group.category || 'all'}>
       {group.category ? <CatalogSectionHeader title={group.category} /> : null}
-      <div className="space-y-3">{group.items.map(renderDiagnosisCard)}</div>
+      <div>{group.items.map(renderDiagnosisCard)}</div>
     </div>
   ))
 
   return (
-    <div className="case-panel">
-      <p className="mb-4 text-sm text-slate-600 dark:text-[#CBD5E1] leading-relaxed">
-        Build a ranked differential, then choose one final diagnosis. Your picks shape the feedback you&apos;ll see
-        next.
+    <div className="case-panel !p-3.5 sm:!p-6">
+      <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-slate-100">Make your diagnosis</h2>
+      <p className="mb-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        Build a ranked differential, then choose a final diagnosis.
       </p>
 
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-[#F8FAFC] mb-4">Make your diagnosis</h2>
-
       <CatalogBrowseLayout
+        categories={CATEGORIES}
+        selectedCategory={selectedCategory}
+        onCategoryChange={setSelectedCategory}
+        commonOnly={commonOnly}
+        onCommonChange={setCommonOnly}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search diagnoses..."
         emptyMessage="No diagnoses found"
         isEmpty={filteredDiagnoses.length === 0}
-        sidebar={
-          <CatalogCategorySidebar
-            categories={CATEGORIES}
-            selected={selectedCategory}
-            onSelect={setSelectedCategory}
-            footer={
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={commonOnly}
-                  onChange={(e) => setCommonOnly(e.target.checked)}
-                  className="mr-2"
-                />
-                <span className="text-sm text-gray-700 dark:text-[#CBD5E1]">Common only</span>
-              </label>
-            }
-          />
-        }
         list={listContent}
       />
 
@@ -275,7 +250,7 @@ export default function DiagnosisPanel({
               return (
                 <div
                   key={item.dxId}
-                  className={`border-2 rounded-lg p-4 transition-colors ${
+                  className={`rounded-lg border p-3 transition-colors sm:p-4 ${
                     isFinal
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
                       : resolved.yield === 'correct'
@@ -287,11 +262,11 @@ export default function DiagnosisPanel({
                             : 'border-gray-200 dark:border-[#14345C] bg-gray-50 dark:bg-[#0a1f3d]'
                   }`}
                 >
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex-1">
+                  <div className="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <span className="font-bold text-gray-700 dark:text-[#CBD5E1]">#{item.rank}</span>
-                        <span className="font-medium text-gray-900 dark:text-[#F8FAFC]">{dx?.name}</span>
+                        <span className="break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{dx?.name}</span>
                         {isFinal && (
                           <span className="px-2 py-0.5 bg-green-100 dark:bg-green-950/50 text-green-700 dark:text-green-300 text-xs rounded">
                             Final diagnosis
@@ -305,12 +280,13 @@ export default function DiagnosisPanel({
                         {resolved.explanation}
                       </p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex shrink-0 flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => handleMoveRank(item.dxId, 'up')}
                         disabled={item.rank === 1}
-                        className="px-2 py-1 bg-gray-100 dark:bg-[#14345C] text-gray-700 dark:text-[#CBD5E1] rounded text-xs hover:bg-gray-200 dark:hover:bg-[#1e4a7a] disabled:opacity-50"
+                        aria-label="Move diagnosis up"
+                        className="min-h-11 min-w-11 rounded bg-gray-100 px-2 text-sm text-gray-700 hover:bg-gray-200 disabled:opacity-50 dark:bg-[#14345C] dark:text-[#CBD5E1] dark:hover:bg-[#1e4a7a]"
                       >
                         ↑
                       </button>
@@ -318,14 +294,15 @@ export default function DiagnosisPanel({
                         type="button"
                         onClick={() => handleMoveRank(item.dxId, 'down')}
                         disabled={item.rank === differential.length}
-                        className="px-2 py-1 bg-gray-100 dark:bg-[#14345C] text-gray-700 dark:text-[#CBD5E1] rounded text-xs hover:bg-gray-200 dark:hover:bg-[#1e4a7a] disabled:opacity-50"
+                        aria-label="Move diagnosis down"
+                        className="min-h-11 min-w-11 rounded bg-gray-100 px-2 text-sm text-gray-700 hover:bg-gray-200 disabled:opacity-50 dark:bg-[#14345C] dark:text-[#CBD5E1] dark:hover:bg-[#1e4a7a]"
                       >
                         ↓
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRemoveFromDifferential(item.dxId)}
-                        className="px-2 py-1 bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-300 rounded text-xs hover:bg-red-200 dark:hover:bg-red-900/50"
+                        className="min-h-11 rounded bg-red-100 px-3 text-sm text-red-700 hover:bg-red-200 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-900/50"
                       >
                         Remove
                       </button>
@@ -338,11 +315,12 @@ export default function DiagnosisPanel({
                         Confidence
                       </label>
                       <select
+                        aria-label="Confidence"
                         value={item.confidence}
                         onChange={(e) =>
                           handleUpdateConfidence(item.dxId, e.target.value as 'High' | 'Medium' | 'Low')
                         }
-                        className="w-full px-2 py-1 border border-gray-300 dark:border-[#14345C] dark:bg-[#020817] dark:text-[#F8FAFC] rounded text-sm"
+                        className="min-h-11 w-full rounded border border-gray-300 px-2 text-base dark:border-[#14345C] dark:bg-[#020817] dark:text-slate-100 sm:text-sm"
                       >
                         <option value="High">High</option>
                         <option value="Medium">Medium</option>
@@ -355,10 +333,11 @@ export default function DiagnosisPanel({
                       </label>
                       <input
                         type="text"
+                        aria-label="Reasoning note"
                         value={item.note || ''}
                         onChange={(e) => handleUpdateNote(item.dxId, e.target.value)}
                         placeholder="(e.g., Chest pain radiating to arm, elevated troponin)"
-                        className="w-full px-2 py-1 border border-gray-300 dark:border-[#14345C] dark:bg-[#020817] dark:text-[#F8FAFC] rounded text-sm"
+                        className="min-h-11 w-full rounded border border-gray-300 px-2 text-base dark:border-[#14345C] dark:bg-[#020817] dark:text-slate-100 sm:text-sm"
                       />
                     </div>
                   </div>
@@ -381,7 +360,7 @@ export default function DiagnosisPanel({
               return (
                 <label
                   key={item.dxId}
-                  className={`flex items-start p-4 border-2 rounded-lg cursor-pointer transition-colors ${
+                  className={`flex min-h-11 cursor-pointer items-start rounded-lg border p-3 transition-colors sm:p-4 ${
                     isFinal
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
                       : 'border-gray-200 dark:border-[#14345C] bg-white dark:bg-[#0a1f3d] hover:border-primary-200 dark:hover:border-primary-600'

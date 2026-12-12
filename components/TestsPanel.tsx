@@ -1,15 +1,15 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
-import { Scenario } from '@/data/scenarios'
-import { testCatalog, TestCategory, TestKind } from '@/data/testCatalog'
-import { resolveTest } from '@/lib/testEngine'
+import { Check } from 'lucide-react'
+import { useEffect, useId, useMemo, useState } from 'react'
+import type { Scenario } from '@/data/scenarios'
+import { testCatalog, type TestCategory, type TestKind } from '@/data/testCatalog'
 import { groupCatalogByCategory } from '@/lib/groupCatalogByCategory'
-import VocabText from './VocabText'
-import VocabContextBlock from './VocabContextBlock'
-import CatalogBrowseLayout from './catalog/CatalogBrowseLayout'
-import CatalogCategorySidebar from './catalog/CatalogCategorySidebar'
+import { resolveTest } from '@/lib/testEngine'
+import CatalogBrowseLayout, { catalogFilterControlClass } from './catalog/CatalogBrowseLayout'
 import CatalogSectionHeader from './catalog/CatalogSectionHeader'
+import VocabContextBlock from './VocabContextBlock'
+import VocabText from './VocabText'
 
 type Props = {
   scenario: Scenario
@@ -24,43 +24,43 @@ type OrderedTest = {
   result: string
 }
 
-const CATEGORIES: TestCategory[] = [
+const CATEGORIES: readonly TestCategory[] = [
   'Cardiac', 'Pulmonary', 'Neurology', 'GI', 'Renal',
   'Endocrine', 'Infectious', 'Hematology', 'MSK', 'Imaging', 'Other',
 ]
+const KINDS: readonly TestKind[] = ['Lab', 'Imaging', 'Bedside', 'Procedure']
 
-export default function TestsPanel({ scenario, orderedTests: initialOrderedTests, onTestsOrdered, onTermClick, onTermSave }: Props) {
+export default function TestsPanel({
+  scenario,
+  orderedTests: initialOrderedTests,
+  onTestsOrdered,
+  onTermClick,
+  onTermSave,
+}: Props) {
+  const headingId = useId()
+  const kindId = useId()
   const [selectedCategory, setSelectedCategory] = useState<TestCategory | 'All'>('All')
   const [selectedKind, setSelectedKind] = useState<TestKind | 'All'>('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [commonOnly, setCommonOnly] = useState(false)
-  const [orderedTests, setOrderedTests] = useState<Map<string, OrderedTest>>(initialOrderedTests || new Map())
+  const [orderedTests, setOrderedTests] = useState(() => initialOrderedTests ?? new Map<string, OrderedTest>())
 
   useEffect(() => {
-    if (initialOrderedTests) {
-      setOrderedTests(initialOrderedTests)
-    }
+    if (initialOrderedTests) setOrderedTests(initialOrderedTests)
   }, [initialOrderedTests])
 
-  const testsVocabText = useMemo(() => {
-    const lines: string[] = []
-    orderedTests.forEach((o) => lines.push(o.result))
-    return lines.join('\n')
-  }, [orderedTests])
-
   const filteredTests = useMemo(() => {
-    return testCatalog.filter(test => {
+    const query = searchQuery.trim().toLowerCase()
+    return testCatalog.filter((test) => {
       const categoryMatch = selectedCategory === 'All' || test.category === selectedCategory
       const kindMatch = selectedKind === 'All' || test.kind === selectedKind
-      const q = searchQuery.trim().toLowerCase()
       const searchMatch =
-        q === '' ||
-        test.name.toLowerCase().includes(q) ||
-        test.description.toLowerCase().includes(q) ||
-        test.typicalUses.some((u) => u.toLowerCase().includes(q))
-      const commonMatch = !commonOnly || test.common
+        query === '' ||
+        test.name.toLowerCase().includes(query) ||
+        test.description.toLowerCase().includes(query) ||
+        test.typicalUses.some((use) => use.toLowerCase().includes(query))
 
-      return categoryMatch && kindMatch && searchMatch && commonMatch
+      return categoryMatch && kindMatch && searchMatch && (!commonOnly || test.common)
     })
   }, [selectedCategory, selectedKind, searchQuery, commonOnly])
 
@@ -72,144 +72,107 @@ export default function TestsPanel({ scenario, orderedTests: initialOrderedTests
   const handleOrderTest = (testId: string) => {
     if (orderedTests.has(testId)) return
 
-    const resolved = resolveTest(scenario, testId)
-    const newOrdered = new Map(orderedTests)
-    newOrdered.set(testId, {
-      testId,
-      result: resolved.result,
-    })
-    setOrderedTests(newOrdered)
-    onTestsOrdered(newOrdered)
+    const nextOrdered = new Map(orderedTests)
+    nextOrdered.set(testId, { testId, result: resolveTest(scenario, testId).result })
+    setOrderedTests(nextOrdered)
+    onTestsOrdered(nextOrdered)
   }
 
-  const renderTestCard = (test: (typeof testCatalog)[number]) => {
-    const isOrdered = orderedTests.has(test.id)
-
-    return (
-      <div
-        key={test.id}
-        className={`border-2 rounded-lg p-4 transition-colors ${
-          isOrdered
-            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
-            : 'border-gray-200 dark:border-[#14345C] bg-white dark:bg-[#0a1f3d] hover:border-primary-200 dark:hover:border-primary-600'
-        }`}
-      >
-        <div className="flex justify-between items-start mb-2">
-          <div className="flex-1">
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <h3 className="font-medium text-gray-900 dark:text-[#F8FAFC]">{test.name}</h3>
-              <span className="px-2 py-0.5 bg-gray-100 dark:bg-[#14345C] text-gray-700 dark:text-[#CBD5E1] text-xs rounded">
-                {test.kind}
-              </span>
-              {test.common && (
-                <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs rounded">
-                  Common
-                </span>
-              )}
-              {isOrdered && (
-                <span className="px-2 py-0.5 bg-green-100 dark:bg-green-950/50 text-green-700 dark:text-green-300 text-xs rounded">
-                  Ordered
-                </span>
-              )}
-            </div>
-            <p className="text-sm text-gray-600 dark:text-[#CBD5E1] mb-1">
-              <VocabText
-                text={test.description}
-                onTermClick={onTermClick}
-                onTermSave={onTermSave}
-              />
-            </p>
-            {test.typicalUses.length > 0 && (
-              <p className="text-xs text-gray-500 dark:text-[#94a3b8]">
-                Typical uses: {test.typicalUses.join(', ')}
-              </p>
-            )}
-          </div>
-          {!isOrdered && (
-            <button
-              type="button"
-              onClick={() => handleOrderTest(test.id)}
-              className="ml-4 px-4 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 transition text-sm whitespace-nowrap"
-            >
-              Order
-            </button>
-          )}
-        </div>
-        {isOrdered && (
-          <div
-            className="mt-3 pt-3 border-t border-gray-200 dark:border-[#14345C] vocab-simplify-block"
-            data-vocab-mode="simplify"
-          >
-            <p className="text-sm font-medium text-gray-900 dark:text-[#F8FAFC] mb-1">Result:</p>
-            <p className="text-sm text-gray-700 dark:text-[#CBD5E1] bg-white dark:bg-[#020817] p-2 rounded border border-gray-200 dark:border-[#14345C]">
-              {orderedTests.get(test.id)?.result || ''}
-            </p>
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  const listContent = groupedTests.map((group) => (
+  const list = groupedTests.map((group) => (
     <div key={group.category || 'all'}>
-      {group.category ? <CatalogSectionHeader title={group.category} /> : null}
-      <div className="space-y-3">{group.items.map(renderTestCard)}</div>
+      {group.category && <CatalogSectionHeader title={group.category} />}
+      <ul className="divide-y divide-slate-200 dark:divide-medcess-dark-border">
+        {group.items.map((test) => {
+          const orderedTest = orderedTests.get(test.id)
+
+          return (
+            <li key={test.id} className="py-3 first:pt-0 last:pb-0">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h4 className="break-words text-sm font-semibold text-slate-950 dark:text-slate-100 sm:text-base">{test.name}</h4>
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                    {test.kind}{test.common && ' · Common'}
+                  </p>
+                </div>
+
+                {orderedTest ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    <Check size={14} aria-hidden="true" /> Ordered
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Order ${test.name}`}
+                    onClick={() => handleOrderTest(test.id)}
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-primary-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+                  >
+                    Order
+                  </button>
+                )}
+              </div>
+
+              <p className="mt-1 break-words text-sm text-slate-700 dark:text-slate-200">
+                <VocabText text={test.description} onTermClick={onTermClick} onTermSave={onTermSave} />
+              </p>
+              {test.typicalUses.length > 0 && (
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  Typical uses: {test.typicalUses.join(', ')}
+                </p>
+              )}
+
+              {orderedTest && (
+                <VocabContextBlock
+                  source="tests"
+                  scenarioId={scenario.id}
+                  text={orderedTest.result}
+                  mode="simplify"
+                  className="mt-2 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 dark:border-medcess-dark-border dark:bg-medcess-dark-bg"
+                >
+                  <p className="text-xs font-semibold text-primary-900 dark:text-primary-200">Result</p>
+                  <p className="mt-0.5 break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                    {orderedTest.result}
+                  </p>
+                </VocabContextBlock>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   ))
 
   return (
-    <div className="case-panel">
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-[#F8FAFC] mb-4">Diagnostic Tests</h2>
-
-      <VocabContextBlock source="tests" scenarioId={scenario.id} text={testsVocabText}>
+    <section aria-labelledby={headingId} className="case-panel !mb-0 !p-4 sm:!p-5">
+      <h2 id={headingId} className="medcess-display mb-3 text-xl text-slate-950 dark:text-slate-100">Diagnostic Tests</h2>
+      <VocabContextBlock source="tests" scenarioId={scenario.id}>
         <CatalogBrowseLayout
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder="Search tests..."
-          emptyMessage="No tests found"
-          isEmpty={filteredTests.length === 0}
-          sidebar={
-            <CatalogCategorySidebar
-              categories={CATEGORIES}
-              selected={selectedCategory}
-              onSelect={setSelectedCategory}
-              footer={
-                <>
-                  <div className="mb-4">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-[#CBD5E1] mb-2">Kind</label>
-                    <div className="space-y-1">
-                      {(['All', 'Lab', 'Imaging', 'Bedside', 'Procedure'] as const).map((kind) => (
-                        <button
-                          key={kind}
-                          type="button"
-                          onClick={() => setSelectedKind(kind as TestKind | 'All')}
-                          className={`w-full text-left px-3 py-2 rounded text-sm ${
-                            selectedKind === kind
-                              ? 'bg-primary-100 dark:bg-primary-900/50 text-primary-800 dark:text-primary-300 font-medium'
-                              : 'text-gray-700 dark:text-[#CBD5E1] hover:bg-gray-50 dark:hover:bg-[#14345C]/40'
-                          }`}
-                        >
-                          {kind}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      checked={commonOnly}
-                      onChange={(e) => setCommonOnly(e.target.checked)}
-                      className="mr-2"
-                    />
-                    <span className="text-sm text-gray-700 dark:text-[#CBD5E1]">Common only</span>
-                  </label>
-                </>
-              }
-            />
+          categories={CATEGORIES}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+          commonOnly={commonOnly}
+          onCommonChange={setCommonOnly}
+          extraFilters={
+            <div className="min-w-0">
+              <label htmlFor={kindId} className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Kind</label>
+              <select
+                id={kindId}
+                value={selectedKind}
+                onChange={(event) => setSelectedKind(event.target.value as TestKind | 'All')}
+                className={catalogFilterControlClass}
+              >
+                <option value="All">All</option>
+                {KINDS.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
+              </select>
+            </div>
           }
-          list={listContent}
+          emptyMessage="No tests match these filters."
+          isEmpty={filteredTests.length === 0}
+          list={list}
         />
       </VocabContextBlock>
-    </div>
+    </section>
   )
 }

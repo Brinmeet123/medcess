@@ -37,61 +37,62 @@ export default function PhysicalExamPanel({ sections, mentalStatusExam = [], sce
     .map((s) => `${s.summary}\n${s.details}`)
     .join('\n')
 
-  const renderGrid = (blockSections: PhysicalExamSection[]) => (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-      {blockSections.map((section) => {
-        const isViewed = viewedSections.has(section.id)
-        const isExpanded = expandedSection === section.id
+  const renderGrid = (blockSections: PhysicalExamSection[]) => {
+    const selected = blockSections.find((section) => section.id === expandedSection)
+    const findingsId = selected ? `exam-findings-${selected.id}` : undefined
 
-        return (
-          <div key={section.id}>
-            <button
-              onClick={() => handleSectionClick(section.id)}
-              className={`w-full px-4 py-3 rounded-lg border-2 transition ${
-                isViewed
-                  ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/40 text-primary-900 dark:text-[#F8FAFC]'
-                  : 'border-gray-200 dark:border-[#14345C] bg-white dark:bg-[#0a1f3d] text-gray-700 dark:text-[#CBD5E1] hover:border-primary-300 dark:hover:border-primary-500'
-              }`}
-            >
-              <p className="font-medium text-sm">{section.label}</p>
-              {isViewed && (
-                <p className="text-xs text-primary-600 dark:text-primary-400 mt-1">Opened</p>
-              )}
-            </button>
-            {isExpanded && (
-              <div className="mt-2 p-3 bg-gray-50 dark:bg-[#020817] rounded-lg border border-gray-200 dark:border-[#14345C]">
-                <p className="text-sm font-medium text-gray-900 dark:text-[#F8FAFC] mb-1">Summary:</p>
-                <p className="text-sm text-gray-700 dark:text-[#CBD5E1] mb-2">
-                  <VocabText
-                    text={section.summary}
-                    onTermClick={onTermClick}
-                    onTermSave={onTermSave}
-                  />
-                </p>
-                <p className="text-sm font-medium text-gray-900 dark:text-[#F8FAFC] mb-1">Details:</p>
-                <p className="text-sm text-gray-700 dark:text-[#CBD5E1]">
-                  <VocabText
-                    text={section.details}
-                    onTermClick={onTermClick}
-                    onTermSave={onTermSave}
-                  />
-                </p>
-              </div>
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+          {blockSections.map((section) => {
+            const isViewed = viewedSections.has(section.id)
+            const isExpanded = selected?.id === section.id
+            return (
+              <button
+                key={section.id}
+                type="button"
+                onClick={() => handleSectionClick(section.id)}
+                aria-expanded={isExpanded}
+                aria-controls={isExpanded ? findingsId : undefined}
+                className={`min-h-12 w-full rounded-lg border px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:px-3 ${
+                  isExpanded
+                    ? 'border-primary-300 bg-primary-50 text-primary-900 dark:border-primary-500/50 dark:bg-primary-900/40 dark:text-primary-100'
+                    : 'border-slate-200 bg-white text-slate-800 hover:border-primary-200 dark:border-[#14345C] dark:bg-[#0a1f3d] dark:text-slate-200 dark:hover:border-primary-500/40'
+                }`}
+              >
+                <span className="block break-words text-sm font-semibold">{section.label}</span>
+                {isViewed && (
+                  <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400">Opened</span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+        {selected && (
+          <section id={findingsId} className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#14345C] dark:bg-[#020817] sm:p-4">
+            <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{selected.label} findings</h3>
+            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+              <VocabText text={selected.summary} onTermClick={onTermClick} onTermSave={onTermSave} />
+            </p>
+            {selected.details && (
+              <p className="mt-2 border-t border-slate-200 pt-2 text-sm leading-relaxed text-slate-700 dark:border-[#14345C] dark:text-slate-300">
+                <VocabText text={selected.details} onTermClick={onTermClick} onTermSave={onTermSave} />
+              </p>
             )}
-          </div>
-        )
-      })}
-    </div>
-  )
+          </section>
+        )}
+      </div>
+    )
+  }
 
   return (
-    <div className="case-panel">
+    <div className="case-panel !p-3.5 sm:!p-6">
       <VocabContextBlock source="exam" scenarioId={scenarioId} text={examContextText}>
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-[#F8FAFC] mb-4">Physical Examination</h2>
+        <h2 className="mb-3 text-lg font-semibold text-slate-900 dark:text-slate-100">Physical Examination</h2>
         {renderGrid(sections)}
         {mentalStatusExam.length > 0 && (
           <>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-[#F8FAFC] mt-8 mb-4">Mental Status Examination</h2>
+            <h2 className="mb-3 mt-6 text-lg font-semibold text-slate-900 dark:text-slate-100">Mental Status Examination</h2>
             {renderGrid(mentalStatusExam)}
           </>
         )}

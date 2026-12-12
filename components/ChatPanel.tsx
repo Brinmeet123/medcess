@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { forwardRef, useState, useRef, useEffect, useCallback, useImperativeHandle } from 'react'
 import { Scenario } from '@/data/scenarios'
 import { getMockPatientResponse } from '@/lib/mockResponses'
 import { isOffTopicDoctorQuestion } from '@/lib/offTopicQuestions'
@@ -21,12 +21,17 @@ function replySourceLabel(_source: PatientReplySource, model?: string): string {
   return model ? `Live AI · ${model}` : 'Live AI'
 }
 
+export type ChatPanelHandle = {
+  sendPrompt: (question: string) => void
+}
+
 type Props = {
   scenario: Scenario
   messages?: Message[]
   /** Count of doctor messages — used for early-interview encouragement only */
   doctorMessageCount?: number
   onChatUpdate: (messages: Message[]) => void
+  onReplyPendingChange?: (pending: boolean) => void
   onTermClick?: (term: string) => void
   onTermSave?: (term: string) => void
 }
@@ -46,14 +51,15 @@ function messagesShallowEqual(a: Message[], b: Message[]): boolean {
   return true
 }
 
-export default function ChatPanel({
+const ChatPanel = forwardRef<ChatPanelHandle, Props>(function ChatPanel({
   scenario,
   messages: initialMessages,
   doctorMessageCount = 0,
   onChatUpdate,
+  onReplyPendingChange,
   onTermClick,
   onTermSave,
-}: Props) {
+}, ref) {
   const [messages, setMessages] = useState<Message[]>(() => initialMessages ?? [])
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -64,7 +70,6 @@ export default function ChatPanel({
     fallbackReason?: string
   } | null>(null)
   const messagesScrollRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   const onChatUpdateRef = useRef(onChatUpdate)
   const isLoadingRef = useRef(false)
   onChatUpdateRef.current = onChatUpdate
@@ -111,6 +116,7 @@ export default function ChatPanel({
       isLoadingRef.current = true
 
       setIsLoading(true)
+      onReplyPendingChange?.(true)
       try {
         const response = await fetch('/api/patient-chat', {
           method: 'POST',
@@ -234,9 +240,10 @@ export default function ChatPanel({
       } finally {
         isLoadingRef.current = false
         setIsLoading(false)
+        onReplyPendingChange?.(false)
       }
     },
-    [scenario.id]
+    [onReplyPendingChange, scenario.id]
   )
 
   const appendAndRespond = useCallback(
@@ -245,25 +252,14 @@ export default function ChatPanel({
       const trimmed = text.trim()
       if (!trimmed) return
       const doctorMessage: Message = { role: 'doctor', content: trimmed }
-      setMessages((prev) => {
-        const newMessages = [...prev, doctorMessage]
-        void runPatientTurn(newMessages)
-        return newMessages
-      })
+      const nextMessages = [...messages, doctorMessage]
+      setMessages(nextMessages)
+      void runPatientTurn(nextMessages)
     },
-    [runPatientTurn]
+    [messages, runPatientTurn]
   )
 
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const ce = e as CustomEvent<{ question?: string }>
-      const q = ce.detail?.question?.trim()
-      if (!q) return
-      appendAndRespond(q)
-    }
-    window.addEventListener('send-preset-question', handler as EventListener)
-    return () => window.removeEventListener('send-preset-question', handler as EventListener)
-  }, [appendAndRespond])
+  useImperativeHandle(ref, () => ({ sendPrompt: appendAndRespond }), [appendAndRespond])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -274,7 +270,7 @@ export default function ChatPanel({
   }
 
   return (
-    <div className="bg-white dark:bg-[#071A33] rounded-lg shadow-md dark:shadow-[0_8px_30px_rgba(0,0,0,0.25)] border border-transparent dark:border-[#14345C] p-6 flex flex-col h-full min-h-0 max-h-[min(85vh,720px)]">
+    <div className="flex min-h-0 min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-3 dark:border-[#14345C] dark:bg-[#071A33] sm:p-4 md:h-full">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 className="text-sm font-semibold text-slate-800 dark:text-[#F8FAFC]">Patient interview</h2>
         {lastReplyMeta ? (
@@ -298,11 +294,13 @@ export default function ChatPanel({
       >
       <div
         ref={messagesScrollRef}
-        className="flex-1 min-h-0 overflow-y-auto mb-4 space-y-4 pr-2 overscroll-contain"
+        role="log"
+        aria-label="Interview messages"
+        className="mb-3 min-h-0 max-h-[50svh] flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 md:max-h-none"
       >
         {messages.length === 0 && (
-          <p className="text-sm text-slate-500 text-center py-6 px-2">
-            Start the interview — type an opening question below. The patient will reply after you send a message.
+          <p className="px-2 py-5 text-center text-sm text-slate-500 dark:text-slate-400">
+            Ask the patient a question or choose a quick prompt.
           </p>
         )}
         {messages.map((msg, idx) => (
@@ -311,7 +309,7 @@ export default function ChatPanel({
             className={`flex ${msg.role === 'doctor' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[80%] rounded-lg px-4 py-2 ${
+              className={`max-w-[88%] rounded-lg px-3 py-2 md:max-w-[80%] ${
                 msg.role === 'doctor'
                   ? 'bg-primary-600 text-white'
                   : 'bg-gray-100 dark:bg-[#0a1f3d] text-gray-900 dark:text-[#F8FAFC]'
@@ -320,7 +318,7 @@ export default function ChatPanel({
               <p className="text-sm font-medium mb-1">
                 {msg.role === 'doctor' ? 'You' : scenario.patientPersona.name}
               </p>
-              <div className="text-sm whitespace-pre-wrap">
+              <div className="whitespace-pre-wrap break-words text-sm">
                 {msg.role === 'patient' ? (
                   <VocabText 
                     text={msg.content} 
@@ -369,23 +367,24 @@ export default function ChatPanel({
       <form onSubmit={handleSubmit} className="flex gap-2">
         <input
           id="chat-input"
-          ref={inputRef}
+          aria-label="Question for the patient"
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="What would you ask next?"
-          className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          placeholder="Ask the patient…"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-[#365676] dark:bg-[#020817] dark:text-white"
           disabled={isLoading}
         />
         <button
           type="submit"
           disabled={isLoading || !input.trim()}
-          className="btn-press px-6 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+          className="btn-press min-h-11 shrink-0 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 sm:px-5"
         >
           Send
         </button>
       </form>
     </div>
   )
-}
+})
 
+export default ChatPanel

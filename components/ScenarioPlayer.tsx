@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { Scenario } from '@/data/scenarios'
 import type { RubricBreakdown } from '@/lib/scoring'
 import { getMockAssessment } from '@/lib/mockResponses'
 import DoctorPatientScene from './DoctorPatientScene'
-import ChatPanel from './ChatPanel'
+import ChatPanel, { type ChatPanelHandle } from './ChatPanel'
 import PhysicalExamPanel from './PhysicalExamPanel'
 import TestsPanel from './TestsPanel'
 import DiagnosisPanel from './DiagnosisPanel'
@@ -160,17 +160,18 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
   const [isLoadingAssessment, setIsLoadingAssessment] = useState(false)
   const [clickedTerms, setClickedTerms] = useState<string[]>([])
   const [savedTerms, setSavedTerms] = useState<string[]>([])
-  const [isMobile, setIsMobile] = useState(false)
   const [mobileTab, setMobileTab] = useState<'helper' | 'chat'>('chat')
+  const [interviewPending, setInterviewPending] = useState(false)
+  const [interviewScrollRequest, setInterviewScrollRequest] = useState(0)
+  const sectionStartRef = useRef<HTMLDivElement>(null)
+  const interviewRef = useRef<HTMLDivElement>(null)
+  const chatRef = useRef<ChatPanelHandle>(null)
 
-  // Match media avoids resize/scrollbar thrash flipping layout at ~768px (flash between tabs).
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)')
-    const apply = () => setIsMobile(mq.matches)
-    apply()
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [])
+    if (!interviewScrollRequest) return
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    interviewRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  }, [interviewScrollRequest])
 
   // Start or resume tracked attempt (signed-in users)
   useEffect(() => {
@@ -222,6 +223,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
   }, [sessionStatus, session?.user?.id, scenario.id])
 
   const canAccessDiagnosis = viewedExamSections.length > 0 && orderedTests.size > 0
+  const accessibleStep = canAccessDiagnosis && maxUnlockedStep === 3 ? 4 : maxUnlockedStep
   const canAccessDebrief = finalDiagnosisId !== null
 
   useEffect(() => {
@@ -284,9 +286,18 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
     }
   }
 
+  const scrollToChat = () => {
+    setMobileTab('chat')
+    setInterviewScrollRequest((request) => request + 1)
+  }
+
   const handleInsertQuestion = (question: string) => {
-    const event = new CustomEvent('send-preset-question', { detail: { question } })
-    window.dispatchEvent(event)
+    chatRef.current?.sendPrompt(question)
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      scrollToChat()
+    } else {
+      setMobileTab('chat')
+    }
   }
 
   const handleExamSectionsViewed = (sectionIds: string[]) => {
@@ -312,8 +323,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
   }) => {
     // State is already updated via onDifferentialUpdate and onFinalDxUpdate
     setIsLoadingAssessment(true)
-    setMaxUnlockedStep((m) => Math.max(m, SECTION_STEP_COUNT))
-    setActiveSection('debrief')
+    showSection('debrief')
 
     const completeScoring = async (aid: string | null) => {
       if (sessionStatus !== 'authenticated' || !aid) return
@@ -479,32 +489,38 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
     }
   }
 
-  const scrollToChat = () => {
-    const chatElement = document.getElementById('chat-panel')
-    chatElement?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
   const doctorTurns = chatMessages.filter((m) => m.role === 'doctor').length
+
+  function showSection(section: ClinicalSection) {
+    setActiveSection(section)
+    setMaxUnlockedStep((current) => Math.max(current, clinicalSectionToStep(section)))
+    requestAnimationFrame(() => {
+      sectionStartRef.current?.scrollIntoView({ block: 'start' })
+    })
+  }
 
   const handleSectionChange = (section: ClinicalSection) => {
     const step = clinicalSectionToStep(section)
-    if (step > maxUnlockedStep) return
+    if (section === activeSection || step > accessibleStep) return
     if (section === 'diagnosis' && !canAccessDiagnosis) return
     if (section === 'debrief' && !canAccessDebrief) return
-    setActiveSection(section)
+    showSection(section)
   }
 
   const instructionPageKey = sectionToInstructionPageKey(activeSection)
   const instructionModal = useInstructionModal(instructionPageKey)
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-10">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-[#94a3b8] mb-2">
-          Active case
-        </p>
-        <h1 className="medcess-display mb-3 break-words text-2xl text-gray-900 dark:text-[#F8FAFC] sm:text-3xl">{scenario.title}</h1>
-        <p className="text-base text-slate-600 dark:text-[#CBD5E1] leading-relaxed line-clamp-3">
+    <div className="mx-auto max-w-7xl px-3 pb-8 pt-4 sm:px-6 sm:pt-8 lg:px-8">
+      <div className="mb-4 sm:mb-6">
+        <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Active case
+          </p>
+          {instructionPageKey && <HelpButton onClick={instructionModal.openHelp} />}
+        </div>
+        <h1 className="medcess-display mb-2 break-words text-2xl text-gray-900 dark:text-[#F8FAFC] sm:text-3xl">{scenario.title}</h1>
+        <p className="text-sm leading-relaxed text-slate-700 dark:text-[#CBD5E1] sm:text-base">
           {scenario.description}
         </p>
         {savedNotice && (
@@ -518,7 +534,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
 
       <div className="case-vitals-banner">
         <h3>Vital Signs</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-sm">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-5 sm:gap-4">
           <div>
             <span className="vitals-label">HR:</span>{' '}
             <span className="vitals-value">{scenario.patientPersona.vitals.heartRate} bpm</span>
@@ -571,14 +587,10 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
         </div>
       )}
 
-      {activeSection === 'history' && (
-        <DoctorPatientScene patientName={scenario.patientPersona.name} onPatientClick={scrollToChat} />
-      )}
-
-      {/* Section Navigation */}
+      <div ref={sectionStartRef} className="scroll-mt-[4.125rem]" aria-hidden="true" />
       <SectionNav
         active={activeSection}
-        maxUnlockedStep={maxUnlockedStep}
+        maxUnlockedStep={accessibleStep}
         onChange={handleSectionChange}
         canAccessDiagnosis={canAccessDiagnosis}
         canAccessDebrief={canAccessDebrief}
@@ -587,84 +599,69 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
       {/* Render only the active section */}
       {activeSection === 'history' && (
         <>
-          {/* Mobile: Tabbed View */}
-          {isMobile ? (
-            <div className="mb-6">
-              {/* Tab Buttons */}
-              <div className="flex border-b border-gray-200 dark:border-[#14345C] mb-4">
-                <button
-                  onClick={() => setMobileTab('helper')}
-                  className={`flex-1 px-4 py-2 text-sm font-medium transition ${
-                    mobileTab === 'helper'
-                      ? 'border-b-2 border-primary-600 text-primary-600'
-                      : 'text-gray-600 dark:text-[#CBD5E1] hover:text-gray-900 dark:hover:text-[#F8FAFC]'
-                  }`}
-                >
-                  Quick prompts
-                </button>
-                <button
-                  onClick={() => setMobileTab('chat')}
-                  className={`flex-1 px-4 py-2 text-sm font-medium transition ${
-                    mobileTab === 'chat'
-                      ? 'border-b-2 border-primary-600 text-primary-600'
-                      : 'text-gray-600 dark:text-[#CBD5E1] hover:text-gray-900 dark:hover:text-[#F8FAFC]'
-                  }`}
-                >
-                  Chat
-                </button>
-              </div>
-
-              {/* Tab Content */}
-              {mobileTab === 'helper' ? (
-                <div className="min-h-[400px]">
-                  <HistoryHelperPanel
-                    onInsertQuestion={handleInsertQuestion}
-                    messages={chatMessages}
-                  />
-                </div>
-              ) : (
-                <div id="chat-panel">
-                  <ChatPanel
-                    scenario={scenario}
-                    messages={chatMessages}
-                    doctorMessageCount={doctorTurns}
-                    onChatUpdate={handleChatUpdate}
-                    onTermClick={handleTermClick}
-                    onTermSave={handleTermSave}
-                  />
-                </div>
-              )}
+          <DoctorPatientScene patientName={scenario.patientPersona.name} onPatientClick={scrollToChat} />
+          <div ref={interviewRef} className="mb-4 scroll-mt-[7.5rem] sm:mb-6 sm:scroll-mt-32">
+            <div
+              role="group"
+              aria-label="Interview view"
+              className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#071A33] md:hidden"
+            >
+              <button
+                type="button"
+                onClick={() => setMobileTab('helper')}
+                aria-pressed={mobileTab === 'helper'}
+                className={`min-h-11 rounded-lg px-2 text-sm font-semibold transition-colors ${
+                  mobileTab === 'helper'
+                    ? 'bg-white text-primary-700 shadow-sm dark:bg-[#14345C] dark:text-primary-100'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                Quick prompts
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileTab('chat')}
+                aria-pressed={mobileTab === 'chat'}
+                className={`min-h-11 rounded-lg px-2 text-sm font-semibold transition-colors ${
+                  mobileTab === 'chat'
+                    ? 'bg-white text-primary-700 shadow-sm dark:bg-[#14345C] dark:text-primary-100'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                Chat
+              </button>
             </div>
-          ) : (
-            /* Desktop: Split View */
-            <div className="mb-6" style={{ height: '600px' }}>
-              <div className="h-full flex gap-4">
-                {/* Left Panel: Helper */}
-                <div className="w-2/5 bg-gray-50 dark:bg-[#071A33] dark:border dark:border-[#14345C] rounded-lg overflow-hidden p-4">
-                  <HistoryHelperPanel
-                    onInsertQuestion={handleInsertQuestion}
-                    messages={chatMessages}
-                  />
-                </div>
 
-                {/* Right Panel: Chat */}
-                <div className="flex-1 bg-white dark:bg-[#071A33] dark:border dark:border-[#14345C] rounded-lg overflow-hidden p-4 flex flex-col">
-                  <div id="chat-panel" className="flex-1 min-h-0">
-                    <ChatPanel
-                      scenario={scenario}
-                      messages={chatMessages}
-                      doctorMessageCount={doctorTurns}
-                      onChatUpdate={handleChatUpdate}
-                      onTermClick={handleTermClick}
-                      onTermSave={handleTermSave}
-                    />
-                  </div>
-                </div>
+            <div className="md:grid md:h-[600px] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-4">
+              <fieldset
+                aria-label="Quick prompts"
+                aria-busy={interviewPending}
+                disabled={interviewPending}
+                className={`min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3 disabled:opacity-60 dark:border-[#14345C] dark:bg-[#071A33] md:block md:min-h-0 md:p-4 [&_button]:min-h-11 ${
+                  mobileTab === 'helper' ? 'block' : 'hidden'
+                }`}
+              >
+                <HistoryHelperPanel onInsertQuestion={handleInsertQuestion} messages={chatMessages} />
+              </fieldset>
+              <div
+                id="chat-panel"
+                className={`min-w-0 md:block md:min-h-0 ${mobileTab === 'chat' ? 'block' : 'hidden'}`}
+              >
+                <ChatPanel
+                  ref={chatRef}
+                  scenario={scenario}
+                  messages={chatMessages}
+                  doctorMessageCount={doctorTurns}
+                  onChatUpdate={handleChatUpdate}
+                  onReplyPendingChange={setInterviewPending}
+                  onTermClick={handleTermClick}
+                  onTermSave={handleTermSave}
+                />
               </div>
             </div>
-          )}
+          </div>
 
-          <div className="mt-10 mx-auto flex w-full max-w-xl justify-center px-2">
+          <div className="mx-auto mt-4 flex w-full max-w-xl justify-center sm:mt-8">
             <NextStepGuidance
               compact
               showHeading={false}
@@ -672,10 +669,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
               action={
                 <button
                   type="button"
-                  onClick={() => {
-                    setMaxUnlockedStep((m) => Math.max(m, 2))
-                    setActiveSection('exam')
-                  }}
+                  onClick={() => showSection('exam')}
                   className="btn-press w-full medcess-btn-primary text-center text-sm !py-3"
                 >
                   Next step
@@ -699,7 +693,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
             onTermClick={handleTermClick}
             onTermSave={handleTermSave}
           />
-          <div className="mt-10 mx-auto flex w-full max-w-xl justify-center px-2">
+          <div className="mx-auto mt-4 flex w-full max-w-xl justify-center sm:mt-8">
             <NextStepGuidance
               compact
               showHeading={false}
@@ -707,10 +701,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
               action={
                 <button
                   type="button"
-                  onClick={() => {
-                    setMaxUnlockedStep((m) => Math.max(m, 3))
-                    setActiveSection('tests')
-                  }}
+                  onClick={() => showSection('tests')}
                   className="btn-press w-full medcess-btn-primary text-center text-sm !py-3"
                 >
                   Next step
@@ -732,7 +723,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
             onTermClick={handleTermClick}
             onTermSave={handleTermSave}
           />
-          <div className="mt-10 mx-auto flex w-full max-w-xl justify-center px-2">
+          <div className="mx-auto mt-4 flex w-full max-w-xl justify-center sm:mt-8">
             <NextStepGuidance
               compact
               showHeading={false}
@@ -748,8 +739,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
                     type="button"
                     onClick={() => {
                       if (!canAccessDiagnosis) return
-                      setMaxUnlockedStep((m) => Math.max(m, 4))
-                      setActiveSection('diagnosis')
+                      showSection('diagnosis')
                     }}
                     disabled={!canAccessDiagnosis}
                     title={
@@ -811,18 +801,15 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
       )}
 
       {instructionPageKey && (
-        <>
-          <InstructionModal
-            open={instructionModal.open}
-            title={INSTRUCTION_COPY[instructionPageKey].title}
-            description={INSTRUCTION_COPY[instructionPageKey].lines}
-            dontShowAgain={instructionModal.dontShowAgain}
-            onDontShowAgainChange={instructionModal.setDontShowAgain}
-            onGotIt={instructionModal.handleGotIt}
-            onBackdropClose={() => instructionModal.handleGotIt(false)}
-          />
-          <HelpButton onClick={instructionModal.openHelp} />
-        </>
+        <InstructionModal
+          open={instructionModal.open}
+          title={INSTRUCTION_COPY[instructionPageKey].title}
+          description={INSTRUCTION_COPY[instructionPageKey].lines}
+          dontShowAgain={instructionModal.dontShowAgain}
+          onDontShowAgainChange={instructionModal.setDontShowAgain}
+          onGotIt={instructionModal.handleGotIt}
+          onBackdropClose={() => instructionModal.handleGotIt(false)}
+        />
       )}
     </div>
   )

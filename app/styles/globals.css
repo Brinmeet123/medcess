@@ -185,12 +185,12 @@ body {
   }
 
   .case-vitals-banner {
-    @apply mb-6 rounded-2xl border border-slate-200 bg-white p-4 text-slate-800;
+    @apply mb-4 rounded-xl border border-slate-200 bg-white p-3 text-slate-800 sm:mb-6 sm:p-4;
     @apply dark:border-slate-700 dark:bg-[#0a1f3d] dark:text-slate-100;
   }
 
   .case-vitals-banner h3 {
-    @apply font-semibold text-primary-900 dark:text-[#F8FAFC] mb-2;
+    @apply mb-2 text-sm font-semibold text-primary-900 dark:text-[#F8FAFC] sm:text-base;
   }
 
   .case-vitals-banner .vitals-label {
