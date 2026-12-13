@@ -59,7 +59,7 @@ export async function POST(req: Request) {
       finalDxId: finalDxId ?? null,
       viewedExamSections,
       orderedTestIds: orderedTests,
-      differentialIds: differential?.map((d) => d.dxId) ?? [],
+      differential: differential ?? [],
     })
 
     const outcome = await prisma.$transaction((tx) =>

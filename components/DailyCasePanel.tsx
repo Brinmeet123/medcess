@@ -5,15 +5,21 @@ import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { ArrowRight, CalendarDays, Check, Lightbulb, Sparkles, Target, X, Zap } from 'lucide-react'
 import { formatUtcDateLabel } from '@/lib/calendar'
+import { buildDailyShareText, formatDailyCaseNumber, shareSquares } from '@/lib/dailyShare'
 import { isTerminalStatus, type DailyMutationResponse, type PublicDailyCase } from '@/lib/dailyCase/types'
 import { publishPracticeXp } from '@/lib/practiceXpEvents'
+import { dailyCaseXp } from '@/lib/xp'
 import { clueWords, requestVocabLookup } from '@/lib/vocabLookup'
 import DiagnosisGuessInput from '@/components/DiagnosisGuessInput'
 import PracticeXpProgress from '@/components/PracticeXpProgress'
+import ShareResultsButton from '@/components/ShareResultsButton'
 import VocabContextBlock from '@/components/VocabContextBlock'
 
 type Props = {
   initialView: PublicDailyCase
+  embedded?: boolean
+  caseNumber?: number | null
+  streak?: number
 }
 
 const REASON_COPY: Record<string, string> = {
@@ -92,7 +98,16 @@ function VocabularyLookup({ text, puzzleDate, expanded }: { text: string; puzzle
   )
 }
 
-export default function DailyCasePanel({ initialView }: Props) {
+function completionLabel(view: PublicDailyCase): string {
+  if (!view.available) return 'Unavailable'
+  if (view.status === 'solved') return `Solved in ${view.guesses.length}/${view.maxGuesses}`
+  if (view.status === 'failed') return 'Not solved'
+  if (view.status === 'gave_up') return 'Answer revealed'
+  if (view.status === 'in_progress') return 'In progress'
+  return 'Not started'
+}
+
+export default function DailyCasePanel({ initialView, embedded = false, caseNumber = null, streak = 0 }: Props) {
   const { data: session } = useSession()
   const [view, setView] = useState(initialView)
   const [note, setNote] = useState<string | null>(null)
@@ -101,7 +116,31 @@ export default function DailyCasePanel({ initialView }: Props) {
   const [lookupSection, setLookupSection] = useState<string | null>(null)
 
   const finished = isTerminalStatus(view.status)
-  const saveHref = `/login?callbackUrl=${encodeURIComponent(`/?daily=${view.puzzleDate}`)}`
+  const saveHref = `/login?callbackUrl=${encodeURIComponent(`/dashboard?daily=${view.puzzleDate}`)}`
+  const shareText =
+    finished && view.answer
+      ? buildDailyShareText({
+          caseNumber,
+          solved: view.status === 'solved',
+          guessCount: view.guesses.length,
+          maxGuesses: view.maxGuesses,
+          squares: shareSquares(view.guesses, view.answer.id),
+          streak,
+        })
+      : null
+  const xpLabel = !view.available
+    ? null
+    : view.status === 'solved'
+      ? `${view.xp?.awardedNow || view.xp?.forThisActivity || dailyCaseXp(true)} XP earned`
+      : finished
+        ? 'No XP for this result'
+        : `${dailyCaseXp(true)} XP available`
+
+  function focusPlay() {
+    const form = document.getElementById('daily-case-play')
+    form?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    form?.querySelector('input')?.focus()
+  }
   const accountId = session?.user?.id
   const confirmedXp = view.viewer === 'account' && view.xp?.confirmed ? view.xp.lifetimeXp : null
 
@@ -144,8 +183,47 @@ export default function DailyCasePanel({ initialView }: Props) {
   }
 
   return (
-    <section className="bg-primary-50/60 px-4 py-8 dark:bg-medcess-dark-bg sm:px-6 sm:py-12" aria-labelledby="daily-case-heading">
-      <div className="mx-auto max-w-3xl rounded-[1.75rem] border border-primary-200 bg-white shadow-xl shadow-primary-900/10 dark:border-primary-400/25 dark:bg-medcess-dark-card dark:shadow-black/30">
+    <section
+      className={
+        embedded
+          ? 'scroll-mt-20'
+          : 'bg-primary-50/60 px-4 py-8 dark:bg-medcess-dark-bg sm:px-6 sm:py-12'
+      }
+      aria-labelledby="daily-case-heading"
+    >
+      <div
+        className={
+          embedded
+            ? 'rounded-2xl border border-slate-200 bg-white dark:border-medcess-dark-border dark:bg-medcess-dark-card'
+            : 'mx-auto max-w-3xl rounded-[1.75rem] border border-primary-200 bg-white shadow-xl shadow-primary-900/10 dark:border-primary-400/25 dark:bg-medcess-dark-card dark:shadow-black/30'
+        }
+      >
+        {embedded ? (
+          <header className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 dark:border-medcess-dark-border sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Daily Case</p>
+              <h2 id="daily-case-heading" className="medcess-display text-xl text-slate-900 dark:text-white">
+                {caseNumber != null ? `Daily Case #${formatDailyCaseNumber(caseNumber)}` : 'Daily Case'}
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                {completionLabel(view)}
+                {view.available ? ` · ${streak}-day Daily Case streak` : ''}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              {xpLabel ? (
+                <p className="text-sm font-bold tabular-nums text-primary-800 dark:text-primary-200">{xpLabel}</p>
+              ) : null}
+              {shareText ? (
+                <ShareResultsButton text={shareText} />
+              ) : view.available && !finished ? (
+                <button type="button" className="medcess-btn-primary min-h-11 text-sm" onClick={focusPlay}>
+                  Play Daily Case
+                </button>
+              ) : null}
+            </div>
+          </header>
+        ) : (
         <header className="rounded-t-[1.7rem] bg-medcess-navy px-5 py-6 text-white sm:px-8 sm:py-8">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
@@ -161,8 +239,9 @@ export default function DailyCasePanel({ initialView }: Props) {
             </div>
           </div>
         </header>
+        )}
 
-        <div className="space-y-5 p-5 sm:space-y-6 sm:p-8">
+        <div className={embedded ? 'space-y-5 p-4 sm:p-5' : 'space-y-5 p-5 sm:space-y-6 sm:p-8'}>
           {!view.available ? (
             <p className="text-slate-700 dark:text-slate-200">
               {view.message ?? 'No puzzle is scheduled today. Try a starter case below.'}
@@ -229,6 +308,7 @@ export default function DailyCasePanel({ initialView }: Props) {
                 <div className="space-y-3">
                   <DiagnosisGuessInput
                     key={view.guesses.length}
+                    formId="daily-case-play"
                     disabled={pending}
                     onSubmit={(guess) => {
                       void post('/api/daily-case/guess', guess)
@@ -271,17 +351,19 @@ export default function DailyCasePanel({ initialView }: Props) {
                       <Sparkles className="size-5 text-primary-700 dark:text-primary-300" aria-hidden="true" />
                       {view.status === 'solved' ? 'Case cracked!' : 'Case complete'}
                     </p>
-                    {view.xp && (
+                    {view.xp && view.xp.forThisActivity > 0 && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-primary-100 px-3 py-1.5 text-sm font-black tabular-nums text-primary-900 dark:bg-primary-800 dark:text-primary-50">
                         <Zap className="size-4" aria-hidden="true" />
                         +{view.xp.forThisActivity} XP
                       </span>
                     )}
                   </div>
-                  {view.xp?.confirmed && view.xp.lifetimeXp != null && <PracticeXpProgress lifetimeXp={view.xp.lifetimeXp} />}
-                  {view.xp && !view.xp.confirmed && (
+                  {!embedded && view.xp?.confirmed && view.xp.lifetimeXp != null && (
+                    <PracticeXpProgress lifetimeXp={view.xp.lifetimeXp} />
+                  )}
+                  {view.xp && !view.xp.confirmed && view.xp.forThisActivity > 0 && (
                     <p className="text-sm text-primary-900 dark:text-primary-100">
-                      Sign in to add your XP to your account.
+                      Sign in to save {view.xp.forThisActivity} XP for this solve.
                     </p>
                   )}
                   <div className="border-t border-primary-200 pt-4 dark:border-primary-400/25">

@@ -52,9 +52,11 @@ export default function NavbarXpChip() {
           userId: requestUser,
           progress: {
             level: data.level,
+            rank: data.rank ?? '',
             lifetimeXp: data.lifetimeXp,
             nextLevelAt: data.nextLevelAt,
             xpToNext: data.xpToNext,
+            maxed: data.maxed ?? false,
           },
         })
       })
@@ -109,7 +111,9 @@ export default function NavbarXpChip() {
   }
 
   const meter = levelMeter(display.progress.lifetimeXp)
-  const label = `Level ${meter.level}, ${meter.earnedInLevel} of ${meter.levelSpan} XP toward level ${meter.level + 1}, ${meter.lifetimeXp} total XP`
+  const label = meter.maxed
+    ? `${meter.rank}, highest rank, ${meter.lifetimeXp} total XP`
+    : `Level ${meter.level}, ${meter.rank}, ${meter.earnedInLevel} of ${meter.levelSpan} XP toward level ${meter.level + 1}, ${meter.lifetimeXp} total XP`
 
   return (
     <Link
@@ -122,14 +126,17 @@ export default function NavbarXpChip() {
       <span className="hidden text-xs font-black leading-none sm:inline">
         Level {meter.level}
       </span>
+      <span className="hidden max-w-[8.5rem] truncate text-[11px] font-semibold leading-none xl:inline">
+        {meter.rank}
+      </span>
       <span
         className="h-1.5 w-8 overflow-hidden rounded-full bg-primary-200 sm:w-14 dark:bg-primary-900"
         role="progressbar"
-        aria-label={`Progress to level ${meter.level + 1}`}
+        aria-label={meter.maxed ? 'Highest rank' : `Progress to level ${meter.level + 1}`}
         aria-valuemin={0}
-        aria-valuemax={meter.levelSpan}
-        aria-valuenow={meter.earnedInLevel}
-        aria-valuetext={`${meter.earnedInLevel} of ${meter.levelSpan} XP`}
+        aria-valuemax={meter.maxed ? 100 : meter.levelSpan}
+        aria-valuenow={meter.maxed ? 100 : meter.earnedInLevel}
+        aria-valuetext={meter.maxed ? meter.rank : `${meter.earnedInLevel} of ${meter.levelSpan} XP`}
       >
         <span className="block h-full rounded-full bg-primary-600 dark:bg-primary-400" style={{ width: `${meter.percent}%` }} />
       </span>

@@ -1,6 +1,7 @@
 import { scenarios, type Scenario } from '@/data/scenarios'
 import { diagnosisCatalog } from '@/data/diagnosisCatalog'
-import { getDebriefConfigForScenario } from '@/data/debriefConfigs'
+import { scoreClinicalCase } from '@/lib/clinicalCaseScore'
+import { getMergedDebriefConfig } from './scenarioConfig'
 import { resolveTest, calculateTestScore } from '@/lib/testEngine'
 import {
   resolveDx,
@@ -30,7 +31,6 @@ import {
   buildNextStepAdvice,
   buildImprovementTip,
   buildCorrectApproach,
-  ratingLabel,
   sectionRatingFromScore,
 } from './debriefTemplates'
 
@@ -45,27 +45,7 @@ export type AssessRequestBody = {
 }
 
 function mergeConfig(scenario: Scenario): ScenarioDebriefConfig {
-  if (scenario.debriefConfig) return scenario.debriefConfig
-  const base = getDebriefConfigForScenario(scenario.id)
-  if (base) return base
-  return fallbackConfigFromScenario(scenario)
-}
-
-function fallbackConfigFromScenario(scenario: Scenario): ScenarioDebriefConfig {
-  const criticalTests =
-    scenario.testOverrides?.filter((t) => t.yield === 'high').map((t) => t.testId) || []
-  return {
-    keyHistoryQuestions: scenario.patientPersona.keyHistoryPoints.map((p) => p.slice(0, 80)),
-    keyExamItems: scenario.physicalExam.map((s) => s.id),
-    criticalTests: criticalTests.length ? criticalTests : ['cbc'],
-    unnecessaryTests: [],
-    mustRecognizeFindings: scenario.patientPersona.keyHistoryPoints.slice(0, 3),
-    commonMisses: scenario.teachingPoints.slice(0, 2),
-    correctDiagnosisExplanation: scenario.teachingPoints.slice(0, 2),
-    differentialComparison: [],
-    clinicalPearls: scenario.teachingPoints,
-    vocabTerms: [],
-  }
+  return getMergedDebriefConfig(scenario)
 }
 
 export function generateDebriefOutput(params: {
@@ -214,6 +194,14 @@ export function buildDeterministicAssessment(body: AssessRequestBody): Determini
   )
 
   const rubric100 = computeRubric100(input.scoreBreakdown)
+  const clinical = scoreClinicalCase({
+    scenario,
+    messages: body.chat ?? [],
+    finalDxId: body.finalDxId,
+    viewedExamSections: body.viewedExamSections,
+    orderedTestIds: body.orderedTests,
+    differential: body.differentialDetailed,
+  })
 
   const debriefStructured = generateDebriefOutput({
     scenario,
@@ -239,7 +227,7 @@ export function buildDeterministicAssessment(body: AssessRequestBody): Determini
     .filter(Boolean)
     .join(' ')
 
-  const overallRating = ratingLabel(rubric100.total)
+  const overallRating = clinical.rubric.performanceLevel
   const sb = input.scoreBreakdown
 
   const assessment: DeterministicAssessment = {
@@ -257,10 +245,12 @@ export function buildDeterministicAssessment(body: AssessRequestBody): Determini
       diagnosis: sectionRatingFromScore(sb.diagnosis),
       communication: sectionRatingFromScore(sb.reasoning),
     },
-    totalScore: rubric100.total,
-    totalScorePercentage: rubric100.total,
-    maxScore: 100,
+    totalScore: clinical.score,
+    totalScorePercentage: Math.round((clinical.score / 200) * 100),
+    maxScore: 200,
+    rubric200: clinical.rubric,
     rubric100,
+    clinicalFeedback: clinical.report,
     scoreBreakdown: {
       history: sb.history,
       exam: sb.exam,

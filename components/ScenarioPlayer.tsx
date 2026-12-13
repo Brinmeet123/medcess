@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { Scenario } from '@/data/scenarios'
-import type { RubricBreakdown } from '@/lib/scoring'
+import type { StoredRubric } from '@/lib/clinicalScale'
+import type { PerformanceLevel } from '@/types/debrief'
 import { getMockAssessment } from '@/lib/mockResponses'
 import DoctorPatientScene from './DoctorPatientScene'
 import ChatPanel, { type ChatPanelHandle } from './ChatPanel'
@@ -75,6 +76,15 @@ type AssessmentResult = {
     efficiencyAndQuestionSelection: number
     total: number
   }
+  rubric200?: {
+    patientInterview: number
+    diagnosticTesting: number
+    clinicalReasoning: number
+    finalDiagnosis: number
+    total: number
+    performanceLevel: PerformanceLevel
+    scoreCapApplied?: number
+  }
   source?: string
 }
 
@@ -87,7 +97,7 @@ type ScenarioScoreState = {
   score: number
   level: string
   feedback: string
-  rubric: RubricBreakdown
+  rubric: StoredRubric
 }
 
 type OrderedTestData = {
@@ -325,6 +335,10 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
     setIsLoadingAssessment(true)
     showSection('debrief')
 
+    const submittedDifferential = data.differentialDetailed
+    const submittedFinalDxId = data.finalDxId
+    setFinalDiagnosisId(submittedFinalDxId)
+
     const completeScoring = async (aid: string | null) => {
       if (sessionStatus !== 'authenticated' || !aid) return
       try {
@@ -335,10 +349,10 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
             scenarioId: scenario.id,
             attemptId: aid,
             messages: chatMessages,
-            finalDxId: finalDiagnosisId,
+            finalDxId: submittedFinalDxId,
             viewedExamSections,
             orderedTests: Array.from(orderedTests.keys()),
-            differential,
+            differential: submittedDifferential,
           }),
         })
         if (cr.ok) {
@@ -347,7 +361,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
             score: number
             level: string
             feedback: string
-            rubric: RubricBreakdown
+            rubric: StoredRubric
             xp?: DebriefXp
           }
           if (!scoreJson.error && scoreJson.xp) {
@@ -394,7 +408,7 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
         typeof next.totalScore === 'number' &&
         Number.isFinite(next.totalScore)
       ) {
-        recordGuestScenarioCompletion(scenario.id, Math.round(next.totalScore))
+        recordGuestScenarioCompletion(scenario.id, Math.round(next.totalScore), 200)
       }
     }
 
@@ -407,10 +421,10 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
           body: JSON.stringify({
             scenarioId: scenario.id,
             messages: chatMessages,
-            finalDxId: finalDiagnosisId,
+            finalDxId: submittedFinalDxId,
             viewedExamSections,
             orderedTests: Array.from(orderedTests.keys()),
-            differential,
+            differential: submittedDifferential,
           }),
         })
         if (!response.ok) return
@@ -435,12 +449,11 @@ export default function ScenarioPlayer({ scenario, savedNotice = null }: Props) 
           chat: chatMessages,
           viewedExamSections,
           orderedTests: Array.from(orderedTests.keys()),
-          differentialDetailed: differential,
-          finalDxId: finalDiagnosisId,
+          differentialDetailed: submittedDifferential,
+          finalDxId: submittedFinalDxId,
           missingMustNotMiss: data.missingMustNotMiss,
-          // Legacy fields for backward compatibility
-          selectedDifferentialIds: differential.map(d => d.dxId),
-          finalDiagnosisId: finalDiagnosisId,
+          selectedDifferentialIds: submittedDifferential.map((item) => item.dxId),
+          finalDiagnosisId: submittedFinalDxId,
         }),
       })
 

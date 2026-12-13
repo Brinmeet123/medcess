@@ -8,10 +8,11 @@ type SearchResult = { query: string; options: Suggestion[] }
 
 type Props = {
   disabled?: boolean
+  formId?: string
   onSubmit: (value: { raw: string; diagnosisId?: string }) => void
 }
 
-export default function DiagnosisGuessInput({ disabled, onSubmit }: Props) {
+export default function DiagnosisGuessInput({ disabled, formId, onSubmit }: Props) {
   const listId = useId()
   const inputId = useId()
   const formRef = useRef<HTMLFormElement>(null)
@@ -70,6 +71,7 @@ export default function DiagnosisGuessInput({ disabled, onSubmit }: Props) {
 
   return (
     <form
+      id={formId}
       ref={formRef}
       className="relative"
       data-daily-guess

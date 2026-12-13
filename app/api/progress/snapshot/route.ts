@@ -17,8 +17,10 @@ export async function GET() {
   return NextResponse.json({
     userId,
     level: progress.level,
+    rank: progress.rank,
     lifetimeXp: progress.lifetimeXp,
     nextLevelAt: progress.nextLevelAt,
     xpToNext: progress.xpToNext,
+    maxed: progress.maxed,
   })
 }

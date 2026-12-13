@@ -13,8 +13,7 @@ import {
   type DailyStatus,
   type PublicDailyCase,
 } from '@/lib/dailyCase/types'
-import { dailyCaseXp, dailyFinishActivityKey, dailySolveActivityKey } from '@/lib/xp'
-import { grantXp, practiceSnapshot } from '@/lib/xpLedger'
+import { practiceSnapshot } from '@/lib/xpLedger'
 
 type Db = Prisma.TransactionClient
 
@@ -81,18 +80,7 @@ async function projectRow(
   let confirmed = false
   if (account && row && isAccountOwner(row.ownerKey)) {
     snapshot = await practiceSnapshot(tx, row.ownerKey)
-    if (terminal) {
-      const finish = await tx.xpAward.findUnique({
-        where: {
-          userId_activityKey: {
-            userId: row.ownerKey,
-            activityKey: dailyFinishActivityKey(row.puzzleDate),
-          },
-        },
-        select: { id: true },
-      })
-      confirmed = Boolean(finish)
-    }
+    if (terminal) confirmed = true
   }
   return toPublicDailyCase({
     puzzle,
@@ -111,27 +99,19 @@ async function projectRow(
 async function awardDailyIfNeeded(tx: Db, row: AttemptRow): Promise<number> {
   if (!isAccountOwner(row.ownerKey)) return 0
   const status = parseStatus(row.status)
-  if (status === 'in_progress') return 0
+  if (status !== 'solved' && status !== 'failed' && status !== 'gave_up') return 0
   const earnedAt = row.finishedAt ?? new Date()
-  const finish = await grantXp(
-    tx,
-    row.ownerKey,
-    dailyFinishActivityKey(row.puzzleDate),
-    dailyCaseXp(false),
-    earnedAt
-  )
-  let solveAmount = 0
+  const { grantXp } = await import('@/lib/xpLedger')
+  const { XP_CONFIG, dailyFinishActivityKey, dailySolveActivityKey } = await import('@/lib/xp')
+  const meta = { source: 'daily_case' as const, refId: row.puzzleDate }
+  let granted = 0
+  const finish = await grantXp(tx, row.ownerKey, dailyFinishActivityKey(row.puzzleDate), XP_CONFIG.dailyFinish, earnedAt, meta)
+  if (finish.granted) granted += finish.amount
   if (status === 'solved') {
-    const solve = await grantXp(
-      tx,
-      row.ownerKey,
-      dailySolveActivityKey(row.puzzleDate),
-      dailyCaseXp(true) - dailyCaseXp(false),
-      earnedAt
-    )
-    solveAmount = solve.amount
+    const solve = await grantXp(tx, row.ownerKey, dailySolveActivityKey(row.puzzleDate), XP_CONFIG.dailySolve, earnedAt, meta)
+    if (solve.granted) granted += solve.amount
   }
-  return finish.amount + solveAmount
+  return granted
 }
 
 export async function loadDailyCaseView(input: {

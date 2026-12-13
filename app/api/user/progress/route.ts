@@ -28,7 +28,9 @@ export async function GET() {
         scenarioId: id,
         status: sum.displayStatus,
         bestScore: sum.bestScore,
+        bestOutOf: sum.bestOutOf,
         lastAttemptScore: sum.lastAttemptScore,
+        lastOutOf: sum.lastOutOf,
       }
     })
 

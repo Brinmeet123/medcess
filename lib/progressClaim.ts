@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { adoptGuestCase } from '@/lib/caseCompletion'
 import type { DailyStatus } from '@/lib/dailyCase/types'
-import { dailyCaseXp, dailyFinishActivityKey, dailySolveActivityKey } from '@/lib/xp'
+import { XP_CONFIG, dailyFinishActivityKey, dailySolveActivityKey } from '@/lib/xp'
 import { grantXp } from '@/lib/xpLedger'
 
 type Db = Prisma.TransactionClient
@@ -12,19 +12,16 @@ function isTerminal(status: string): boolean {
 }
 
 async function awardFinishedDaily(tx: Db, userId: string, puzzleDate: string, status: DailyStatus, earnedAt: Date) {
-  const finish = await grantXp(tx, userId, dailyFinishActivityKey(puzzleDate), dailyCaseXp(false), earnedAt)
-  let solve = 0
+  if (!isTerminal(status)) return 0
+  const meta = { source: 'daily_case' as const, refId: puzzleDate }
+  let granted = 0
+  const finish = await grantXp(tx, userId, dailyFinishActivityKey(puzzleDate), XP_CONFIG.dailyFinish, earnedAt, meta)
+  if (finish.granted) granted += finish.amount
   if (status === 'solved') {
-    const granted = await grantXp(
-      tx,
-      userId,
-      dailySolveActivityKey(puzzleDate),
-      dailyCaseXp(true) - dailyCaseXp(false),
-      earnedAt
-    )
-    solve = granted.amount
+    const solve = await grantXp(tx, userId, dailySolveActivityKey(puzzleDate), XP_CONFIG.dailySolve, earnedAt, meta)
+    if (solve.granted) granted += solve.amount
   }
-  return finish.amount + solve
+  return granted
 }
 
 export type ClaimResult = {

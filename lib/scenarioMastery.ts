@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { normalizeClinicalScore } from '@/lib/clinicalScale'
 
 /** UI status: any completed attempt wins over in_progress (replay). */
 export type ScenarioDisplayStatus = 'not_started' | 'in_progress' | 'completed'
@@ -8,8 +9,11 @@ export type ScenarioSummary = {
   scenarioId: string
   displayStatus: ScenarioDisplayStatus
   bestScore: number | null
+  /** 200 when the winning attempt's rubric identifies the scale. */
+  bestOutOf: 200 | null
   /** Most recent completed attempt score (for this scenario). */
   lastAttemptScore: number | null
+  lastOutOf: 200 | null
 }
 
 type Db = Prisma.TransactionClient | typeof prisma
@@ -23,19 +27,28 @@ export async function sumBestScoresPerScenarioFromAttempts(
   tx?: Prisma.TransactionClient
 ): Promise<number> {
   const db = (tx ?? prisma) as Db
-  const groups = await db.scenarioAttempt.groupBy({
-    by: ['scenarioId'],
+  const rows = await db.scenarioAttempt.findMany({
     where: { userId, status: 'completed' },
-    _max: { score: true },
+    select: { scenarioId: true, score: true, rubric: true },
   })
-  return groups.reduce((sum, g) => sum + (g._max.score ?? 0), 0)
+  const best = new Map<string, number>()
+  for (const row of rows) {
+    const normalized = normalizeClinicalScore(row.score, row.rubric)
+    const points = normalized?.points ?? 0
+    best.set(row.scenarioId, Math.max(best.get(row.scenarioId) ?? 0, points))
+  }
+  let total = 0
+  for (const points of best.values()) total += points
+  return total
 }
 
 type Agg = {
   hasCompleted: boolean
   hasInProgress: boolean
   bestScore: number | null
+  bestOutOf: 200 | null
   lastAttemptScore: number | null
+  lastOutOf: 200 | null
 }
 
 function deriveDisplayStatus(a: Agg): ScenarioDisplayStatus {
@@ -50,6 +63,7 @@ function aggregateAttempts(
     scenarioId: string
     status: string
     score: number | null
+    rubric: unknown
     updatedAt: Date
   }[]
 ): Map<string, Agg> {
@@ -61,30 +75,43 @@ function aggregateAttempts(
         hasCompleted: false,
         hasInProgress: false,
         bestScore: null,
+        bestOutOf: null,
         lastAttemptScore: null,
+        lastOutOf: null,
       }
       map.set(r.scenarioId, cur)
     }
     if (r.status === 'in_progress') {
       cur.hasInProgress = true
     }
-    if (r.status === 'completed') {
+    if (r.status === 'completed' && r.score != null) {
       cur.hasCompleted = true
-      const s = r.score ?? 0
-      cur.bestScore = cur.bestScore == null ? s : Math.max(cur.bestScore, s)
+      const normalized = normalizeClinicalScore(r.score, r.rubric)
+      if (normalized && (cur.bestScore == null || normalized.points > cur.bestScore)) {
+        cur.bestScore = normalized.points
+        cur.bestOutOf = normalized.outOf
+      }
     }
   }
-  const lastByScenario = new Map<string, { score: number; at: Date }>()
+  const lastByScenario = new Map<string, { score: number; outOf: 200 | null; at: Date }>()
   for (const r of rows) {
     if (r.status !== 'completed' || r.score == null) continue
     const prev = lastByScenario.get(r.scenarioId)
     if (!prev || r.updatedAt > prev.at) {
-      lastByScenario.set(r.scenarioId, { score: r.score, at: r.updatedAt })
+      const normalized = normalizeClinicalScore(r.score, r.rubric)
+      lastByScenario.set(r.scenarioId, {
+        score: normalized?.points ?? r.score,
+        outOf: normalized?.outOf ?? null,
+        at: r.updatedAt,
+      })
     }
   }
   for (const [id, agg] of map) {
     const last = lastByScenario.get(id)
-    if (last) agg.lastAttemptScore = last.score
+    if (last) {
+      agg.lastAttemptScore = last.score
+      agg.lastOutOf = last.outOf
+    }
   }
   return map
 }
@@ -111,7 +138,7 @@ export async function getScenarioSummariesForUser(
 
   const attempts = await prisma.scenarioAttempt.findMany({
     where: { userId, scenarioId: { in: scenarioIds } },
-    select: { scenarioId: true, status: true, score: true, updatedAt: true },
+    select: { scenarioId: true, status: true, score: true, rubric: true, updatedAt: true },
   })
 
   const agg = aggregateAttempts(attempts)
@@ -121,7 +148,9 @@ export async function getScenarioSummariesForUser(
     hasCompleted: false,
     hasInProgress: false,
     bestScore: null,
+    bestOutOf: null,
     lastAttemptScore: null,
+    lastOutOf: null,
   }
 
   for (const id of scenarioIds) {
@@ -130,7 +159,9 @@ export async function getScenarioSummariesForUser(
       scenarioId: id,
       displayStatus: deriveDisplayStatus(a),
       bestScore: a.bestScore,
+      bestOutOf: a.bestOutOf,
       lastAttemptScore: a.lastAttemptScore,
+      lastOutOf: a.lastOutOf,
     })
   }
   return out

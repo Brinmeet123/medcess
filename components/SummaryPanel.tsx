@@ -1,14 +1,15 @@
 'use client'
 
-import Link from 'next/link'
 import { Scenario } from '@/data/scenarios'
-import type { RubricBreakdown } from '@/lib/scoring'
-import type { DebriefRubric100 } from '@/types/debrief'
+import { formatClinicalPoints, normalizeClinicalScore, detectScoreScale } from '@/lib/clinicalScale'
+import { performanceLevelFromScore } from '@/lib/debrief/clinicalScoring200'
+import type { ClinicalRubric200, DebriefRubric100 } from '@/types/debrief'
 import VocabText from './VocabText'
 import VocabContextBlock from './VocabContextBlock'
 import { vocab, getVocabTerm } from '@/data/vocab'
 import { APP_NAME } from '@/lib/branding'
-import PracticeXpProgress from './PracticeXpProgress'
+import CaseReward from './CaseReward'
+import type { CaseRewardView } from '@/lib/caseReward'
 
 type DebriefStructured = {
   summary: string
@@ -40,6 +41,7 @@ type AssessmentResult = {
   totalScore?: number
   totalScorePercentage?: number
   maxScore?: number
+  rubric200?: ClinicalRubric200
   rubric100?: DebriefRubric100
   scoreBreakdown?: {
     history?: number
@@ -52,15 +54,7 @@ type AssessmentResult = {
   source?: string
 }
 
-export type DebriefXp = {
-  confirmed: boolean
-  awardedNow: number
-  potential: number
-  lifetimeXp: number | null
-  level: number | null
-  xpToNext: number | null
-  nextLevelAt: number | null
-  alreadyAwarded?: boolean
+export type DebriefXp = CaseRewardView & {
   saveHref?: string
 }
 
@@ -75,7 +69,7 @@ type Props = {
     score: number
     level: string
     feedback: string
-    rubric: RubricBreakdown
+    rubric: unknown
   }
   xp?: DebriefXp | null
 }
@@ -84,42 +78,40 @@ const ratingColors: Record<string, string> = {
   Excellent:
     'bg-green-100 text-green-800 border-green-300 dark:bg-green-950/40 dark:text-green-300 dark:border-green-800/50',
   Good: 'bg-primary-100 text-primary-800 border-primary-200 dark:bg-primary-900/40 dark:text-primary-300 dark:border-primary-400/30',
+  Fair: 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-700/50',
   'Needs Improvement':
     'bg-slate-100 text-slate-700 border-slate-200 dark:bg-medcess-dark-muted dark:text-slate-200 dark:border-medcess-dark-border',
   Poor: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/50',
 }
 
-const RUBRIC_ROWS: { key: keyof DebriefRubric100; label: string }[] = [
-  { key: 'historyTaking', label: 'History Taking' },
-  { key: 'clinicalReasoning', label: 'Clinical Reasoning' },
-  { key: 'diagnosticAccuracy', label: 'Diagnostic Accuracy' },
-  { key: 'efficiencyAndQuestionSelection', label: 'Efficiency / Question Selection' },
+const CLINICAL_ROWS: { key: keyof Pick<ClinicalRubric200, 'patientInterview' | 'diagnosticTesting' | 'clinicalReasoning' | 'finalDiagnosis'>; label: string; max: number }[] = [
+  { key: 'patientInterview', label: 'Patient Interview', max: 60 },
+  { key: 'diagnosticTesting', label: 'Diagnostic Testing', max: 60 },
+  { key: 'clinicalReasoning', label: 'Clinical Reasoning', max: 50 },
+  { key: 'finalDiagnosis', label: 'Final Diagnosis', max: 30 },
 ]
 
-function Rubric100Block({
+function ClinicalScoreBlock({
   rubric,
-  total,
   levelLabel,
 }: {
-  rubric: DebriefRubric100
-  total: number
+  rubric: ClinicalRubric200
   levelLabel: string
 }) {
   return (
     <div className="mb-6 rounded-2xl border border-primary-200 bg-primary-50 p-5 shadow-sm dark:border-primary-400/30 dark:bg-primary-900/40">
-      <h3 className="medcess-display mb-2 text-lg text-primary-900 dark:text-primary-100">Your score</h3>
+      <h3 className="medcess-display mb-2 text-lg text-primary-900 dark:text-primary-100">Overall Clinical Score</h3>
       <p className="text-4xl font-black tabular-nums text-slate-900 dark:text-[#F8FAFC]">
-        {total}
-        <span className="text-2xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/100</span>
+        {rubric.total}
+        <span className="text-2xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/200</span>
       </p>
       <p className="mt-1 text-sm font-bold text-primary-800 dark:text-primary-200">{levelLabel}</p>
-      <p className="mb-3 mt-4 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-[#94a3b8]">Rubric</p>
-      <ul className="space-y-1.5 text-sm text-slate-700 dark:text-[#CBD5E1]">
-        {RUBRIC_ROWS.map(({ key, label }) => (
+      <ul className="mt-4 space-y-1.5 text-sm text-slate-700 dark:text-[#CBD5E1]">
+        {CLINICAL_ROWS.map(({ key, label, max }) => (
           <li key={key} className="flex justify-between gap-4 tabular-nums">
             <span>{label}</span>
             <span>
-              {rubric[key]}/25
+              {rubric[key]}/{max}
             </span>
           </li>
         ))}
@@ -128,45 +120,29 @@ function Rubric100Block({
   )
 }
 
-function LegacyScenarioRubricBlock({
-  rubric,
-  score,
+function EquivalentLegacyScore({
+  points,
   level,
   feedback,
 }: {
-  rubric: RubricBreakdown
-  score: number
+  points: number
   level: string
   feedback: string
 }) {
-  const rows: { label: string; value: number; max: number }[] = [
-    { label: 'History Taking', value: rubric.historyTaking, max: 25 },
-    { label: 'Clinical Reasoning', value: rubric.clinicalReasoning, max: 25 },
-    { label: 'Diagnostic Accuracy', value: rubric.diagnosticAccuracy, max: 25 },
-    { label: 'Efficiency / Question Selection', value: rubric.efficiencyAndQuestionSelection, max: 25 },
-  ]
   return (
     <div className="mb-6 rounded-2xl border border-primary-200 bg-primary-50 p-5 shadow-sm dark:border-primary-400/30 dark:bg-primary-900/40">
-      <h3 className="medcess-display mb-2 text-lg text-primary-900 dark:text-primary-100">Your score</h3>
+      <h3 className="medcess-display mb-2 text-lg text-primary-900 dark:text-primary-100">Overall Clinical Score</h3>
       <p className="text-4xl font-black tabular-nums text-slate-900 dark:text-[#F8FAFC]">
-        {score}
-        <span className="text-2xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/100</span>
+        {points}
+        <span className="text-2xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/200</span>
       </p>
       <p className="mt-1 text-sm font-bold text-primary-800 dark:text-primary-200">{level}</p>
+      <p className="mt-2 text-sm text-slate-600 dark:text-[#CBD5E1]">
+        Saved on the earlier 100-point rubric. Shown here as {formatClinicalPoints(points, 200)}.
+      </p>
       {feedback ? (
         <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-[#CBD5E1]">{feedback}</p>
       ) : null}
-      <p className="mb-3 mt-4 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-[#94a3b8]">Rubric</p>
-      <ul className="space-y-1.5 text-sm text-slate-700 dark:text-[#CBD5E1]">
-        {rows.map((r) => (
-          <li key={r.label} className="flex justify-between gap-4 tabular-nums">
-            <span>{r.label}</span>
-            <span>
-              {r.value}/{r.max}
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }
@@ -261,9 +237,15 @@ export default function SummaryPanel({
     .filter(Boolean)
     .join('\n')
 
-  const rubricFromAssessment = assessment.rubric100
-  const rubricFromScenario = scenarioScore?.rubric
-  const showDeterministicRubric = rubricFromAssessment && rubricFromAssessment.total >= 0
+  const clinicalRubric =
+    assessment.rubric200 ??
+    (scenarioScore && detectScoreScale(scenarioScore.rubric) === 200
+      ? (scenarioScore.rubric as ClinicalRubric200)
+      : null)
+  const legacyEquivalent =
+    !clinicalRubric && scenarioScore && detectScoreScale(scenarioScore.rubric) === 100
+      ? normalizeClinicalScore(scenarioScore.score, scenarioScore.rubric)
+      : null
   const missedCombined = dedupeMissed(
     assessment.areasForImprovement,
     assessment.missedKeyHistoryPoints,
@@ -277,72 +259,33 @@ export default function SummaryPanel({
   return (
     <div className="case-panel">
       <VocabContextBlock source="debrief" mode="simplify" scenarioId={scenario.id} text={debriefContext}>
+        {xp && <CaseReward reward={xp} scenarioId={scenario.id} />}
+        <div id="case-review">
         <h2 className="medcess-display mb-2 text-2xl text-gray-900 dark:text-[#F8FAFC]">Diagnosis report</h2>
         <p className="mb-6 text-sm leading-relaxed text-slate-600 dark:text-[#CBD5E1]">
           {APP_NAME} structured feedback for this run. Each section is limited to a few high-yield points.
         </p>
 
-        {showDeterministicRubric && rubricFromAssessment ? (
-          <Rubric100Block
-            rubric={rubricFromAssessment}
-            total={rubricFromAssessment.total}
-            levelLabel={assessment.overallRating}
-          />
-        ) : scenarioScore && rubricFromScenario ? (
-          <LegacyScenarioRubricBlock
-            rubric={rubricFromScenario}
-            score={scenarioScore.score}
-            level={scenarioScore.level}
-            feedback={scenarioScore.feedback}
+        {clinicalRubric ? (
+          <ClinicalScoreBlock rubric={clinicalRubric} levelLabel={clinicalRubric.performanceLevel} />
+        ) : legacyEquivalent ? (
+          <EquivalentLegacyScore
+            points={legacyEquivalent.points}
+            level={performanceLevelFromScore(legacyEquivalent.points)}
+            feedback={scenarioScore?.feedback ?? ''}
           />
         ) : assessment.totalScore != null ? (
           <div className="mb-6 rounded-xl border border-slate-200 dark:border-[#14345C] bg-slate-50 dark:bg-[#071A33] p-4">
             <h3 className="medcess-display mb-1 text-lg text-slate-900 dark:text-[#F8FAFC]">Score</h3>
             <p className="text-3xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
               {assessment.totalScore}
-              <span className="text-xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/{assessment.maxScore ?? 100}</span>
+              <span className="text-xl font-semibold text-slate-600 dark:text-[#CBD5E1]">/{assessment.maxScore ?? 200}</span>
             </p>
             {assessment.totalScorePercentage != null ? (
               <p className="mt-1 text-sm text-slate-600 dark:text-[#CBD5E1]">{assessment.totalScorePercentage}% overall</p>
             ) : null}
           </div>
         ) : null}
-
-        {xp && (
-          <section aria-label="Practice XP" className="mb-6 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="medcess-display text-lg text-slate-900 dark:text-[#F8FAFC]">
-                {xp.confirmed && xp.alreadyAwarded ? 'Practice XP' : 'Case XP'}
-              </h3>
-              {(!xp.confirmed || xp.awardedNow > 0) && (
-                <span className="rounded-full bg-primary-100 px-3 py-1.5 text-sm font-black tabular-nums text-primary-900 dark:bg-primary-800 dark:text-primary-100">
-                  {xp.confirmed ? `+${xp.awardedNow} XP` : `${xp.potential} XP to save`}
-                </span>
-              )}
-            </div>
-            {xp.confirmed ? (
-              <>
-                {xp.alreadyAwarded && (
-                  <p className="text-sm text-slate-600 dark:text-slate-300">
-                    You’ve already earned this case’s XP.
-                  </p>
-                )}
-                {xp.lifetimeXp != null && <PracticeXpProgress lifetimeXp={xp.lifetimeXp} />}
-              </>
-            ) : (
-              <div className="space-y-3 rounded-2xl bg-primary-50 p-4 ring-1 ring-inset ring-primary-200 dark:bg-primary-900/40 dark:ring-primary-800/60">
-                <p className="text-sm text-primary-900 dark:text-primary-100">
-                  Sign in to add this first completion to your level progress.
-                </p>
-                {xp.saveHref && (
-                  <Link href={xp.saveHref} className="medcess-btn-primary inline-flex text-sm !px-4 !py-2">
-                    Save my progress
-                  </Link>
-                )}
-              </div>
-            )}
-          </section>
-        )}
 
         <div className="mb-6 rounded-lg border-2 border-primary-200 dark:border-[#14345C] bg-primary-50 dark:bg-medcess-dark-muted p-4">
           <h3 className="medcess-display mb-3 text-lg text-gray-900 dark:text-[#F8FAFC]">Badges</h3>
@@ -478,24 +421,6 @@ export default function SummaryPanel({
           </div>
         ) : null}
 
-        <div className="mt-8">
-          <div className="rounded-2xl border border-primary-200 bg-primary-900 p-5 text-white dark:border-primary-400/30">
-            <p className="medcess-display text-lg">What next?</p>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-              <Link href="/scenarios" className="medcess-btn-primary flex-1 text-center text-sm">
-                Play another case
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  window.location.href = `/scenarios/${scenario.id}`
-                }}
-                className="btn-press flex-1 rounded-xl border-2 border-primary-300 px-4 py-3 text-center text-sm font-bold text-white hover:bg-primary-800"
-              >
-                Try this case again
-              </button>
-            </div>
-          </div>
         </div>
       </VocabContextBlock>
     </div>

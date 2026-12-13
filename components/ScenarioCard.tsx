@@ -3,6 +3,7 @@ import { Scenario, ScenarioDifficulty } from '@/data/scenarios'
 import type { ScenarioProgressInfo } from './ScenarioList'
 import { difficultyUiLabel } from '@/lib/scenarioUi'
 import { isGuestAccessible } from '@/lib/caseAccess'
+import { formatClinicalPoints } from '@/lib/clinicalScale'
 
 type Props = {
   scenario: Scenario
@@ -50,7 +51,9 @@ function statusBadge(progress?: ScenarioProgressInfo) {
         className={`${pill} bg-emerald-100 text-emerald-900 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-600/50`}
       >
         Done
-        {progress.bestScore != null ? <span>· {progress.bestScore}</span> : null}
+        {progress.bestScore != null ? (
+          <span>· {formatClinicalPoints(progress.bestScore, progress.bestOutOf)}</span>
+        ) : null}
       </span>
     )
   }
@@ -172,10 +175,13 @@ export default function ScenarioCard({
             (progress.bestScore != null || progress.lastAttemptScore != null) &&
             (progress.status === 'completed' || progress.status === 'in_progress') && (
               <p className="text-xs text-slate-600 dark:text-[#CBD5E1] tabular-nums mb-4">
-                {progress.bestScore != null && <span>Best {progress.bestScore}</span>}
+                {progress.bestScore != null && (
+                  <span>Best {formatClinicalPoints(progress.bestScore, progress.bestOutOf)}</span>
+                )}
                 {progress.lastAttemptScore != null && (
                   <span>
-                    {progress.bestScore != null ? ' · ' : ''}Last {progress.lastAttemptScore}
+                    {progress.bestScore != null ? ' · ' : ''}Last{' '}
+                    {formatClinicalPoints(progress.lastAttemptScore, progress.lastOutOf)}
                   </span>
                 )}
               </p>

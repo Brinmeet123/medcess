@@ -18,6 +18,8 @@ export type ScenarioProgressInfo = {
   status: string
   bestScore: number | null
   lastAttemptScore: number | null
+  bestOutOf?: 200 | null
+  lastOutOf?: 200 | null
 }
 
 type Props = {

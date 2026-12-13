@@ -43,7 +43,7 @@ const { prisma } = await import('../lib/prisma')
 const { submitDailyGuess, loadDailyCaseView } = await import('../lib/dailyCase/store')
 const { claimGuestProgress } = await import('../lib/progressClaim')
 const { grantXp } = await import('../lib/xpLedger')
-const { fullCaseXp } = await import('../lib/xp')
+const { previewCaseXp, diagnosisCorrectFromRubric, perfectFromAttempt } = await import('../lib/xpPlan')
 const { getPuzzleByDate } = await import('../data/dailyCases')
 
 const stamp = randomBytes(4).toString('hex')
@@ -142,7 +142,7 @@ try {
   })
   assert.equal(solved.view.status, 'solved')
   assert.equal(solved.view.xp?.confirmed, true)
-  assert.equal(solved.view.xp?.forThisActivity, 20)
+  assert.equal(solved.view.xp?.forThisActivity, 50)
   const again = await submitDailyGuess({
     ownerKey: alice.id,
     viewer: 'account',
@@ -152,10 +152,10 @@ try {
   })
   assert.equal(again.consumed, false)
   const awards = await prisma.xpAward.findMany({ where: { userId: alice.id } })
-  assert.equal(awards.length, 2)
+  assert.equal(awards.length, 1)
   assert.equal(
     awards.reduce((sum, award) => sum + award.amount, 0),
-    20
+    50
   )
 
   const bobView = await loadDailyCaseView({
@@ -183,7 +183,7 @@ try {
 
   const claim = await claimGuestProgress(bob.id, `verify${stamp}`)
   assert.equal(claim.daily.length, 1)
-  assert.equal(claim.daily[0]?.xpGranted, 20)
+  assert.equal(claim.daily[0]?.xpGranted, 50)
   const claimAgain = await claimGuestProgress(bob.id, `verify${stamp}`)
   assert.equal(claimAgain.daily.length, 0)
   const { recordGuestCaseCompletion } = await import('../lib/caseCompletion')
@@ -202,7 +202,15 @@ try {
   assert.equal('error' in guestCase, false)
   if (!('error' in guestCase)) {
     assert.equal(guestCase.xp.confirmed, false)
-    assert.equal(guestCase.xp.potential, fullCaseXp(guestCase.score))
+    assert.equal(
+      guestCase.xp.potential,
+      previewCaseXp({
+        scenarioId: 'chest-pain-er',
+        difficulty: 'Beginner',
+        diagnosisCorrect: diagnosisCorrectFromRubric(guestCase.rubric),
+        perfect: perfectFromAttempt(guestCase.score, guestCase.rubric),
+      }).potential
+    )
     const replay = await recordGuestCaseCompletion({
       guestKey,
       scenarioId: 'chest-pain-er',
@@ -217,7 +225,7 @@ try {
   }
   const claimedCase = await claimGuestProgress(bob.id, `verify${stamp}`)
   assert.equal(claimedCase.cases[0]?.action, 'adopted')
-  assert.ok((claimedCase.cases[0]?.xpGranted ?? 0) >= 40)
+  assert.ok((claimedCase.cases[0]?.xpGranted ?? 0) >= 50)
   const claimedAgain = await claimGuestProgress(bob.id, `verify${stamp}`)
   assert.equal(claimedAgain.cases.length, 0)
 
@@ -225,11 +233,11 @@ try {
   const dailyTotal = bobAwards
     .filter((award) => award.activityKey.startsWith('daily:'))
     .reduce((sum, award) => sum + award.amount, 0)
-  assert.equal(dailyTotal, 20)
-  const caseAwardForBob = bobAwards.find((award) => award.activityKey === 'case:chest-pain-er')
-  assert.ok(caseAwardForBob)
-  assert.ok(caseAwardForBob.amount >= 40)
-  assert.equal(bobAwards.length, 3)
+  assert.equal(dailyTotal, 50)
+  const caseAwardForBob = bobAwards.find((award) => award.activityKey === 'case:chest-pain-er:first')
+  assert.equal(caseAwardForBob?.amount, 50)
+  const replayAward = await prisma.xpAward.findMany({ where: { userId: bob.id, activityKey: 'case:chest-pain-er:first' } })
+  assert.equal(replayAward.length, 1)
 
   await prisma.scenarioAttempt.create({
     data: {
@@ -251,7 +259,7 @@ try {
     where: { userId_activityKey: { userId: alice.id, activityKey: 'case:chest-pain-er' } },
   })
   assert.ok(caseAward)
-  assert.equal(caseAward.amount, fullCaseXp(80))
+  assert.equal(caseAward.amount, 56)
 
   await prisma.$transaction(async (tx) => {
     const firstGrant = await grantXp(tx, alice.id, 'case:chest-pain-er', 999, new Date())

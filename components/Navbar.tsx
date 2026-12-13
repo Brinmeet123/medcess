@@ -11,29 +11,30 @@ import NavbarXpChip from '@/components/NavbarXpChip'
 import ThemeToggle from '@/components/ThemeToggle'
 
 const navLinks = [
-  { href: '/', label: 'Home' },
-  { href: '/scenarios', label: 'Cases' },
-  { href: '/vocab', label: 'Vocab' },
-  { href: '/about', label: 'About' },
+  { href: '/', label: 'Home', home: true },
+  { href: '/scenarios', label: 'Cases', home: false },
+  { href: '/vocab', label: 'Vocab', home: false },
+  { href: '/about', label: 'About', home: false },
 ] as const
 
 export default function Navbar() {
   const { data: session, status } = useSession()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const homeHref = session?.user ? '/dashboard' : '/'
 
   return (
     <nav className="sticky top-0 z-40 bg-white/95 dark:bg-[#020817]/95 backdrop-blur-md border-b border-primary-100 dark:border-primary-400/20 shadow-medcess-sm">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <MedcessLogo size="sm" variant="compact" showWordmark={false} className="shrink-0 sm:hidden" />
-            <MedcessLogo size="md" variant="full" className="hidden shrink-0 bg-transparent sm:inline-flex" />
+            <MedcessLogo size="sm" variant="compact" showWordmark={false} href={homeHref} className="shrink-0 sm:hidden" />
+            <MedcessLogo size="md" variant="full" href={homeHref} className="hidden shrink-0 bg-transparent sm:inline-flex" />
             <NavbarXpChip />
           </div>
 
           <div className="hidden min-w-0 items-center space-x-1 md:flex">
-            {navLinks.map(({ href, label }) => (
-              <Link key={href} href={href} className="medcess-nav-link">
+            {navLinks.map(({ href, label, home }) => (
+              <Link key={label} href={home ? homeHref : href} className="medcess-nav-link">
                 {label}
               </Link>
             ))}
@@ -90,10 +91,10 @@ export default function Navbar() {
             id="mobile-nav"
             className="md:hidden border-t border-slate-100 dark:border-[#14345C] py-3 space-y-1 pb-4 bg-white dark:bg-[#020817]"
           >
-            {navLinks.map(({ href, label }) => (
+            {navLinks.map(({ href, label, home }) => (
               <Link
-                key={href}
-                href={href}
+                key={label}
+                href={home ? homeHref : href}
                 className="block px-3 py-2.5 rounded-xl text-base font-medium text-medcess-navy hover:bg-primary-50 hover:text-primary-600 transition-colors"
                 onClick={() => setMobileOpen(false)}
               >

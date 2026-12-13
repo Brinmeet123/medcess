@@ -7,7 +7,13 @@ export default async function ScenariosPage() {
   const session = await auth()
   let progressByScenario: Record<
     string,
-    { status: string; bestScore: number | null; lastAttemptScore: number | null }
+    {
+      status: string
+      bestScore: number | null
+      lastAttemptScore: number | null
+      bestOutOf: 200 | null
+      lastOutOf: 200 | null
+    }
   > = {}
   if (session?.user?.id) {
     try {
@@ -24,6 +30,8 @@ export default async function ScenariosPage() {
               status: sum.displayStatus,
               bestScore: sum.bestScore,
               lastAttemptScore: sum.lastAttemptScore,
+              bestOutOf: sum.bestOutOf,
+              lastOutOf: sum.lastOutOf,
             },
           ]
         })

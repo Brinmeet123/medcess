@@ -19,8 +19,10 @@ model User {
   image      String?
   createdAt  DateTime @default(now())
   subscribed Boolean  @default(true)
-  totalScore Int      @default(0)
-  streak     Int      @default(0)
+  totalScore     Int @default(0)
+  streak         Int @default(0)
+  /// Historical XP backfill version. Awards themselves live in XpAward.
+  xpRulesVersion Int @default(0)
 
   vocab               Vocab[]
   progress            ScenarioProgress[]
@@ -104,10 +106,15 @@ model XpAward {
   awardedAt   DateTime @default(now())
   /// When the activity was completed. Backfill uses the original attempt time.
   earnedAt    DateTime
+  /// Stable rule name: case_first, case_diagnosis, daily_case, and so on.
+  source      String   @default("legacy")
+  /// Case id, puzzle date, or other subject. Never an email or account id.
+  refId       String?
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, activityKey])
   @@index([userId, earnedAt])
+  @@index([userId, awardedAt])
 }
 
 /// Shared daily puzzle attempt. ownerKey is a user id or `guest:<sessionId>`.

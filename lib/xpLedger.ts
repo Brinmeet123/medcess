@@ -2,12 +2,7 @@ import { randomUUID } from 'crypto'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { utcWeekRange } from '@/lib/calendar'
-import {
-  countWeeklyActivities,
-  practiceProgress,
-  XP_CONFIG,
-  type PracticeProgress,
-} from '@/lib/xp'
+import { countWeeklyActivities, practiceProgress, XP_CONFIG, type PracticeProgress } from '@/lib/xp'
 
 type Db = Prisma.TransactionClient
 
@@ -16,17 +11,26 @@ export function isUniqueConstraintError(error: unknown): boolean {
 }
 
 export async function grantXp(
-  tx: Db,
+  tx: Db | typeof prisma,
   userId: string,
   activityKey: string,
   amount: number,
-  earnedAt: Date
+  earnedAt: Date,
+  meta?: { source?: string; refId?: string | null }
 ): Promise<{ granted: boolean; amount: number }> {
   if (amount <= 0) return { granted: false, amount: 0 }
-  // ON CONFLICT does not abort the surrounding Postgres transaction the way a caught unique error does.
   const inserted = await tx.$queryRaw<{ id: string }[]>`
-    INSERT INTO "XpAward" ("id", "userId", "activityKey", "amount", "awardedAt", "earnedAt")
-    VALUES (${randomUUID()}, ${userId}, ${activityKey}, ${amount}, NOW(), ${earnedAt})
+    INSERT INTO "XpAward" ("id", "userId", "activityKey", "amount", "awardedAt", "earnedAt", "source", "refId")
+    VALUES (
+      ${randomUUID()},
+      ${userId},
+      ${activityKey},
+      ${amount},
+      NOW(),
+      ${earnedAt},
+      ${meta?.source ?? 'legacy'},
+      ${meta?.refId ?? null}
+    )
     ON CONFLICT ("userId", "activityKey") DO NOTHING
     RETURNING "id"
   `
@@ -41,10 +45,13 @@ export async function lifetimeXp(tx: Db | typeof prisma, userId: string): Promis
   return total._sum.amount ?? 0
 }
 
-export async function practiceSnapshot(
-  tx: Db | typeof prisma,
-  userId: string
-): Promise<PracticeProgress> {
+async function ensureRules(tx: Db | typeof prisma, userId: string): Promise<void> {
+  const { ensureXpRules } = await import('@/lib/xpSync')
+  await ensureXpRules(tx, userId)
+}
+
+export async function practiceSnapshot(tx: Db | typeof prisma, userId: string): Promise<PracticeProgress> {
+  await ensureRules(tx, userId)
   return practiceProgress(await lifetimeXp(tx, userId))
 }
 
@@ -56,18 +63,21 @@ export type WeeklyPractice = PracticeProgress & {
 }
 
 export async function getPracticeSnapshot(userId: string, now: Date = new Date()): Promise<WeeklyPractice> {
-  const awards = await prisma.xpAward.findMany({
-    where: { userId },
-    select: { amount: true, activityKey: true, earnedAt: true },
+  return prisma.$transaction(async (tx) => {
+    await ensureRules(tx, userId)
+    const awards = await tx.xpAward.findMany({
+      where: { userId },
+      select: { amount: true, activityKey: true, earnedAt: true },
+    })
+    const lifetime = awards.reduce((sum, award) => sum + award.amount, 0)
+    const progress = practiceProgress(lifetime)
+    const week = utcWeekRange(now)
+    return {
+      ...progress,
+      weeklyCount: countWeeklyActivities(awards, week),
+      weeklyGoal: XP_CONFIG.weeklyGoal,
+      weekStart: week.start.toISOString().slice(0, 10),
+      weekEnd: new Date(week.end.getTime() - 1).toISOString().slice(0, 10),
+    }
   })
-  const lifetime = awards.reduce((sum, award) => sum + award.amount, 0)
-  const progress = practiceProgress(lifetime)
-  const week = utcWeekRange(now)
-  return {
-    ...progress,
-    weeklyCount: countWeeklyActivities(awards, week),
-    weeklyGoal: XP_CONFIG.weeklyGoal,
-    weekStart: week.start.toISOString().slice(0, 10),
-    weekEnd: new Date(week.end.getTime() - 1).toISOString().slice(0, 10),
-  }
 }

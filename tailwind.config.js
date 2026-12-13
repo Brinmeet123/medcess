@@ -55,6 +55,8 @@ module.exports = {
         'fade-in': 'fadeIn 0.45s ease-out',
         'pulse-soft': 'pulseSoft 2.5s ease-in-out infinite',
         'ecg-pulse': 'ecgPulse 2s ease-in-out infinite',
+        'star-in': 'starIn 0.4s ease-out both',
+        'confetti-fall': 'confettiFall 0.9s ease-out forwards',
       },
       keyframes: {
         fadeIn: {
@@ -68,6 +70,14 @@ module.exports = {
         ecgPulse: {
           '0%, 100%': { opacity: '0.85', filter: 'drop-shadow(0 0 0px rgba(20,184,255,0))' },
           '50%': { opacity: '1', filter: 'drop-shadow(0 0 8px rgba(20,184,255,0.45))' },
+        },
+        starIn: {
+          '0%': { opacity: '0', transform: 'scale(0.7)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
+        confettiFall: {
+          '0%': { opacity: '1', transform: 'translateY(0) rotate(0deg)' },
+          '100%': { opacity: '0', transform: 'translateY(4.5rem) rotate(18deg)' },
         },
       },
     },

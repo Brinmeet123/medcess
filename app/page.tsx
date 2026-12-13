@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { FREE_CASE_IDS } from '@/lib/caseAccess'
+import { auth } from '@/lib/auth'
 import { scenarios } from '@/data/scenarios'
 import { APP_NAME, TAGLINE, TAGLINE_SHORT } from '@/lib/branding'
 import { prepareDailyCaseView } from '@/lib/dailyCase/actor'
@@ -14,7 +16,12 @@ type HomeProps = {
 }
 
 export default async function Home({ searchParams }: HomeProps) {
+  const session = await auth()
   const params = await Promise.resolve(searchParams ?? {})
+  if (session?.user?.id) {
+    const daily = params.daily ? `?daily=${encodeURIComponent(params.daily)}` : ''
+    redirect(`/dashboard${daily}`)
+  }
   let dailyView
   try {
     dailyView = await prepareDailyCaseView(params.daily ?? null)

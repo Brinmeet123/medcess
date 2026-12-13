@@ -8,10 +8,8 @@ import { toPublicDailyCase } from '../lib/dailyCase/project'
 import {
   countWeeklyActivities,
   dailyCaseXp,
-  fullCaseXp,
   levelMeter,
   practiceProgress,
-  rubricBonusXp,
 } from '../lib/xp'
 
 describe('calendar', () => {
@@ -26,52 +24,16 @@ describe('calendar', () => {
 })
 
 describe('xp', () => {
-  it('maps the 100-point rubric onto a 20-point bonus', () => {
-    assert.equal(rubricBonusXp(0), 0)
-    assert.equal(rubricBonusXp(50), 10)
-    assert.equal(rubricBonusXp(95), 19)
-    assert.equal(rubricBonusXp(100), 20)
-    assert.equal(fullCaseXp(0), 40)
-    assert.equal(fullCaseXp(100), 60)
-  })
-
-  it('preserves the first four milestones and keeps leveling past 300 XP', () => {
-    assert.equal(levelMeter(0).level, 1)
-    assert.equal(levelMeter(0).earnedInLevel, 0)
-    assert.equal(levelMeter(0).levelSpan, 40)
-    assert.equal(levelMeter(100).level, 2)
-    assert.equal(levelMeter(100).earnedInLevel, 60)
-    assert.equal(levelMeter(100).levelSpan, 120)
-    assert.equal(levelMeter(160).earnedInLevel, 0)
-    assert.equal(practiceProgress(0).level, 1)
-    assert.equal(practiceProgress(39).level, 1)
-    assert.equal(practiceProgress(40).level, 2)
-    assert.equal(practiceProgress(159).level, 2)
-    assert.equal(practiceProgress(160).level, 3)
-    assert.equal(practiceProgress(299).level, 3)
-    assert.deepEqual(practiceProgress(300), {
-      level: 4,
-      lifetimeXp: 300,
-      nextLevelAt: 460,
-      xpToNext: 160,
-    })
-    assert.equal(levelMeter(380).percent, 50)
-    assert.equal(practiceProgress(459).xpToNext, 1)
-    assert.deepEqual(levelMeter(460), {
-      level: 5,
-      lifetimeXp: 460,
-      nextLevelAt: 620,
-      xpToNext: 160,
-      earnedInLevel: 0,
-      levelSpan: 160,
-      percent: 0,
-    })
-    assert.deepEqual(practiceProgress(1000), {
-      level: 8,
-      lifetimeXp: 1000,
-      nextLevelAt: 1100,
-      xpToNext: 100,
-    })
+  it('keeps Daily Case XP at 10 plus 10 and opens Level 2 at 120 XP', () => {
+    assert.equal(dailyCaseXp(false), 10)
+    assert.equal(dailyCaseXp(true), 20)
+    assert.equal(levelMeter(60).level, 1)
+    assert.equal(levelMeter(60).percent, 50)
+    assert.equal(practiceProgress(120).level, 2)
+    assert.equal(practiceProgress(280).level, 3)
+    assert.equal(practiceProgress(480).level, 4)
+    assert.equal(practiceProgress(680).level, 5)
+    assert.equal(practiceProgress(100_000).maxed, false)
   })
 
   it('counts a daily finish once and ignores the solve bonus', () => {
@@ -80,14 +42,14 @@ describe('xp', () => {
       [
         { activityKey: 'daily:2026-12-11:finish', earnedAt: new Date(Date.UTC(2026, 11, 11, 12)) },
         { activityKey: 'daily:2026-12-11:solve', earnedAt: new Date(Date.UTC(2026, 11, 11, 12)) },
+        { activityKey: 'daily:2026-12-11:success', earnedAt: new Date(Date.UTC(2026, 11, 11, 12)) },
         { activityKey: 'case:chest-pain-er', earnedAt: new Date(Date.UTC(2026, 11, 8, 12)) },
+        { activityKey: 'case:chest-pain-er:first-topup', earnedAt: new Date(Date.UTC(2026, 11, 8, 12)) },
         { activityKey: 'case:old-case', earnedAt: new Date(Date.UTC(2026, 11, 1, 12)) },
       ],
       range
     )
     assert.equal(count, 2)
-    assert.equal(dailyCaseXp(true), 20)
-    assert.equal(dailyCaseXp(false), 10)
   })
 })
 
