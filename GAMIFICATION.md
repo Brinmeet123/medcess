@@ -10,7 +10,7 @@ Ranks are fictional educational titles. They are not medical credentials.
 |---|---|---|
 | 1 | XP rules, ledger, ranks, dashboard, case completion, historical backfill | Implemented in this change |
 | 2 | Streak calendar and milestones, achievements, specialty mastery stars, missions, Daily Case stats | Implemented in this change |
-| 3 | Leaderboards, profiles, friends, private groups | Not started |
+| 3 | Leaderboards, profiles, friends | Implemented in this change |
 | 4 | Library spoiler pass, admin gamification tools, mobile bottom nav, broader polish | Not started |
 
 Days and weeks use UTC, the same calendar as the Daily Case (`lib/calendar.ts`).
@@ -112,7 +112,7 @@ No new environment variables.
 ## Tests
 
 ```bash
-npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scripts/verify-clinical-score.mts scripts/verify-phase2.mts
+npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scripts/verify-clinical-score.mts scripts/verify-phase2.mts scripts/verify-phase3.mts
 ```
 
 `scripts/verify-xp-db.mts` checks the ledger against `DATABASE_URL` after the migration is applied.
@@ -130,4 +130,13 @@ npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scrip
 
 Migration `prisma/migrations/20261213023000_phase2_achievements` creates `AchievementUnlock`. Apply with `npm run db:deploy`. No new environment variables.
 
-Phase 3 adds optional leaderboards, public profiles, friend challenges, and private groups, with private defaults and no chat. Phase 4 reviews public case text for diagnosis spoilers, extends the admin tools, and adds mobile bottom navigation. Cases stay open at every level. Guests keep the free cases.
+## Phase 3
+
+- Public leaderboards cover weekly XP, monthly XP, all-time XP, unique cases completed, and Daily Cases solved. A player appears only after opting in. The public label is the chosen public name, or `@username` when that name is empty. Account names and email addresses are not shown. Ties go to whoever reached the score first, then username. Lifetime XP is not reset when a week or month ends. Boards do not rank speed.
+- `/profile` sets the public name, visibility (`private`, `friends`, or `public`), leaderboard opt-in, avatar and join-date visibility, friend-request preference, and up to three featured achievements. The default is private and opted out. `/u/[username]` shows the profile only when the viewer is allowed.
+- Friends are found by username. Requests can be accepted, declined, removed, or blocked. A block hides that person from search.
+- A friend challenge points both people at an existing case. Scores and exact-diagnosis flags appear only after both finish. The challenge pays no XP. An open challenge expires after 14 days. The invite link is `/challenges/[code]`.
+
+Migration `prisma/migrations/20261213040000_phase3_community` adds the profile columns, `Friendship`, and `FriendChallenge`. `20261213043000_drop_groups` removes the unused group tables. Apply with `npm run db:deploy`. No new environment variables.
+
+Phase 4 reviews public case text for diagnosis spoilers, extends the admin tools, and adds mobile bottom navigation. Cases stay open at every level. Guests keep the free cases.

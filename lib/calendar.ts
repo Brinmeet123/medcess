@@ -42,6 +42,13 @@ export function utcWeekRange(date: Date = new Date()): { start: Date; end: Date 
   return { start, end }
 }
 
+/** First of the UTC month through the first of the next month. */
+export function utcMonthRange(date: Date = new Date()): { start: Date; end: Date } {
+  const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1))
+  const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1))
+  return { start, end }
+}
+
 export function isInUtcWeek(earnedAt: Date, range: { start: Date; end: Date }): boolean {
   const time = earnedAt.getTime()
   return time >= range.start.getTime() && time < range.end.getTime()

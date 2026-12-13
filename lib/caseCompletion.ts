@@ -302,6 +302,14 @@ export async function completeOwnedAttempt(
   const after = practiceProgress(engagement?.lifetimeXp ?? beforeXp + grant.awardedNow)
   const shown = normalizeClinicalScore(input.score, input.rubric)
   const star = starsFor(shown?.points ?? null, shown?.outOf ?? null)
+  const { recordChallengeProgress } = await import('@/lib/communityStore')
+  await recordChallengeProgress(tx, {
+    userId: input.userId,
+    scenarioId: input.scenarioId,
+    points: shown?.points ?? input.score,
+    correct: diagnosisCorrectFromRubric(input.rubric),
+    now: savedAt,
+  })
   const context = await learningContext(tx, input.userId, scenario, { omitCaseDay: utcDateKey(savedAt) })
   const preview = previewCaseXp({
     scenarioId: input.scenarioId,

@@ -15,6 +15,7 @@ const navLinks = [
   { href: '/scenarios', label: 'Cases' },
   { href: '/vocab', label: 'Vocab' },
   { href: '/achievements', label: 'Achievements' },
+  { href: '/leaderboards', label: 'Leaderboards' },
   { href: '/about', label: 'About' },
 ] as const
 
@@ -30,7 +31,7 @@ function navClass(pathname: string, href: string): string {
 
 export default function Navbar() {
   const { data: session, status } = useSession()
-  const pathname = usePathname()
+  const pathname = usePathname() ?? ''
   const [mobileOpen, setMobileOpen] = useState(false)
   const homeHref = session?.user ? '/dashboard' : '/'
 
@@ -61,11 +62,10 @@ export default function Navbar() {
             ) : session?.user ? (
               <div className="flex items-center gap-3 pl-3 ml-1 border-l border-slate-200">
                 <Link
-                  href="/dashboard"
-                  className="text-sm font-medium text-primary-800 hover:text-primary-600 max-w-[140px] truncate transition-colors"
-                  title={session.user.email ?? ''}
+                  href="/profile"
+                  className="text-sm font-medium text-primary-800 hover:text-primary-600 max-w-[140px] truncate transition-colors dark:text-primary-200"
                 >
-                  {session.user.name ?? session.user.username ?? 'Profile'}
+                  Profile
                 </Link>
                 <button
                   type="button"
@@ -125,11 +125,11 @@ export default function Navbar() {
             ) : session?.user ? (
               <div className="pt-2 mt-2 border-t border-slate-100 space-y-1">
                 <Link
-                  href="/dashboard"
-                  className="block px-3 py-2 text-sm font-medium text-primary-800"
+                  href="/profile"
+                  className="block px-3 py-2 text-sm font-medium text-primary-800 dark:text-primary-200"
                   onClick={() => setMobileOpen(false)}
                 >
-                  {session.user.name ?? session.user.username ?? 'Profile'}
+                  Profile
                 </Link>
                 <button
                   type="button"
