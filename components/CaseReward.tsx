@@ -182,7 +182,47 @@ export default function CaseReward({ reward, scenarioId }: Props) {
             </p>
           </div>
         )}
+        {reward.specialty?.stars != null && reward.specialty.stars > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-medcess-dark-border dark:bg-medcess-dark-card">
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Specialty mastery</p>
+            <p className="mt-1 text-lg font-black text-slate-900 dark:text-white">{reward.specialty.stars} of 5 stars</p>
+          </div>
+        )}
       </div>
+
+      {reward.unlockedAchievements && reward.unlockedAchievements.length > 0 && (
+        <div className="rounded-2xl border border-primary-200 bg-primary-50 p-4 motion-safe:animate-fade-in dark:border-primary-400/30 dark:bg-primary-900/30" role="status">
+          <p className="text-xs font-bold uppercase tracking-wide text-primary-800 dark:text-primary-200">Achievement unlocked</p>
+          <ul className="mt-2 space-y-1">
+            {reward.unlockedAchievements.map((item) => (
+              <li key={item.id} className="text-sm font-bold text-slate-900 dark:text-white">
+                {item.title}
+                <span className="ml-2 text-xs font-semibold uppercase text-slate-500">{item.rarity}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {reward.missions && reward.missions.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-medcess-dark-border dark:bg-medcess-dark-card">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Missions</p>
+          <ul className="mt-2 space-y-2">
+            {reward.missions.map((mission) => (
+              <li key={mission.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-slate-800 dark:text-slate-100">
+                  {mission.complete ? <Check className="mr-1 inline h-4 w-4 text-emerald-600" aria-hidden="true" /> : null}
+                  {mission.description}
+                </span>
+                <span className="shrink-0 font-bold tabular-nums text-slate-600 dark:text-slate-300">
+                  {mission.progress}/{mission.target}
+                  {mission.justAwarded ? ` · +${mission.xp}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <a href="#case-review" className="medcess-btn-secondary min-h-11 text-center text-sm">

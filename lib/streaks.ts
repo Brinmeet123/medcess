@@ -50,3 +50,33 @@ export function calendarStreak(dates: string[], today: string): CalendarStreak {
   }
   return { current, longest, lastDate }
 }
+
+export const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100, 365] as const
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+
+/** The milestone reached today, when the current run lands on one exactly. */
+export function streakMilestone(current: number): number | null {
+  return STREAK_MILESTONES.includes(current as (typeof STREAK_MILESTONES)[number]) ? current : null
+}
+
+export type ActivityDay = {
+  date: string
+  active: boolean
+  weekday: string
+}
+
+/** The `days` UTC dates ending today, marked when that date is in `dates`. */
+export function activityCalendar(dates: string[], today: string, days = 7): ActivityDay[] {
+  if (!isUtcDateKey(today) || days <= 0) return []
+  const active = new Set(dates.filter((date) => isUtcDateKey(date)))
+  const [year, month, day] = today.split('-').map(Number)
+  const end = Date.UTC(year, month - 1, day)
+  const cells: ActivityDay[] = []
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const date = new Date(end - offset * 86_400_000)
+    const key = date.toISOString().slice(0, 10)
+    cells.push({ date: key, active: active.has(key), weekday: WEEKDAYS[date.getUTCDay()] })
+  }
+  return cells
+}

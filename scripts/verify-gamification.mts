@@ -10,7 +10,6 @@ import {
   difficultyBonusXp,
   fullCaseXp,
   guidedReasoningXp,
-  levelMeter,
   practiceProgress,
 } from '../lib/xp'
 import { missingXpRows, type PlanAttempt } from '../lib/xpPlan'
@@ -34,16 +33,16 @@ function attempt(partial: Partial<PlanAttempt> & Pick<PlanAttempt, 'scenarioId' 
 }
 
 describe('levels', () => {
-  it('opens Level 2 at 120 XP and does not cap later levels', () => {
+  it('opens Level 2 at 250 XP and stops at Level 15', () => {
     assert.equal(practiceProgress(0).rank, 'Medical Explorer')
-    assert.equal(levelMeter(60).level, 1)
-    assert.equal(levelMeter(60).percent, 50)
-    assert.equal(practiceProgress(120).level, 2)
-    assert.equal(practiceProgress(120).rank, 'Medical Student')
-    assert.equal(practiceProgress(280).level, 3)
-    assert.equal(practiceProgress(480).level, 4)
-    assert.equal(practiceProgress(680).level, 5)
-    assert.equal(practiceProgress(100_000).maxed, false)
+    assert.equal(practiceProgress(249).level, 1)
+    assert.equal(practiceProgress(250).level, 2)
+    assert.equal(practiceProgress(250).rank, 'Medical Student')
+    assert.equal(practiceProgress(500).level, 3)
+    assert.equal(practiceProgress(500).rank, 'Clinical Student')
+    assert.equal(practiceProgress(100_000).level, 15)
+    assert.equal(practiceProgress(100_000).maxed, true)
+    assert.equal(practiceProgress(100_000).rank, 'Medcess Legend')
     assert.equal(fullCaseXp(200), 60)
   })
 })

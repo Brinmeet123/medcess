@@ -79,6 +79,7 @@ function activityLabel(source: string, refId: string | null): string {
   if (source === 'case_difficulty' && title) return `Difficulty bonus · ${title}`
   if (source === 'day_first') return 'First case of the day'
   if (source === 'daily_case') return 'Daily Case solved'
+  if (source === 'mission') return 'Mission complete'
   if (title) return `Completed ${title}`
   return 'XP earned'
 }

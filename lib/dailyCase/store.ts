@@ -17,6 +17,12 @@ import { practiceSnapshot } from '@/lib/xpLedger'
 
 type Db = Prisma.TransactionClient
 
+async function syncAccountEngagement(tx: Db, ownerKey: string, now: Date): Promise<void> {
+  if (ownerKey.startsWith('guest:')) return
+  const { syncEngagement } = await import('@/lib/engagement')
+  await syncEngagement(tx, ownerKey, now)
+}
+
 type AttemptRow = {
   id: string
   ownerKey: string
@@ -255,6 +261,7 @@ export async function submitDailyGuess(input: {
       },
     })
     const awardedNow = finished ? await awardDailyIfNeeded(tx, updated) : 0
+    if (finished) await syncAccountEngagement(tx, input.ownerKey, now)
     const view = await projectRow(tx, updated, lockedPuzzle, updated.puzzleDate, input.viewer, awardedNow)
     return { consumed: true as const, reason: 'ok' as const, view }
   })
@@ -305,6 +312,7 @@ export async function giveUpDailyCase(input: {
       },
     })
     const awardedNow = await awardDailyIfNeeded(tx, updated)
+    await syncAccountEngagement(tx, input.ownerKey, now)
     const view = await projectRow(tx, updated, lockedPuzzle, updated.puzzleDate, input.viewer, awardedNow)
     return { consumed: true, reason: 'ok' as const, view }
   })

@@ -8,7 +8,6 @@ import { toPublicDailyCase } from '../lib/dailyCase/project'
 import {
   countWeeklyActivities,
   dailyCaseXp,
-  levelMeter,
   practiceProgress,
 } from '../lib/xp'
 
@@ -24,16 +23,14 @@ describe('calendar', () => {
 })
 
 describe('xp', () => {
-  it('keeps Daily Case XP at 10 plus 10 and opens Level 2 at 120 XP', () => {
-    assert.equal(dailyCaseXp(false), 10)
-    assert.equal(dailyCaseXp(true), 20)
-    assert.equal(levelMeter(60).level, 1)
-    assert.equal(levelMeter(60).percent, 50)
-    assert.equal(practiceProgress(120).level, 2)
-    assert.equal(practiceProgress(280).level, 3)
-    assert.equal(practiceProgress(480).level, 4)
-    assert.equal(practiceProgress(680).level, 5)
-    assert.equal(practiceProgress(100_000).maxed, false)
+  it('pays 50 XP for a solved Daily Case and opens Level 2 at 250 XP', () => {
+    assert.equal(dailyCaseXp(false), 0)
+    assert.equal(dailyCaseXp(true), 50)
+    assert.equal(practiceProgress(249).level, 1)
+    assert.equal(practiceProgress(250).level, 2)
+    assert.equal(practiceProgress(250).rank, 'Medical Student')
+    assert.equal(practiceProgress(100_000).level, 15)
+    assert.equal(practiceProgress(100_000).maxed, true)
   })
 
   it('counts a daily finish once and ignores the solve bonus', () => {

@@ -29,6 +29,19 @@ model User {
   attempts            ScenarioAttempt[]
   passwordResetTokens PasswordResetToken[]
   xpAwards            XpAward[]
+  achievements        AchievementUnlock[]
+}
+
+/// One unlock per user and achievement. The unique key blocks a second award.
+model AchievementUnlock {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId, unlockedAt])
 }
 
 model PasswordResetToken {

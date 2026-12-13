@@ -9,7 +9,7 @@ Ranks are fictional educational titles. They are not medical credentials.
 | Phase | Scope | State |
 |---|---|---|
 | 1 | XP rules, ledger, ranks, dashboard, case completion, historical backfill | Implemented in this change |
-| 2 | Streak calendar and milestones, achievements, specialty mastery stars, missions, Daily Case stats | Not started |
+| 2 | Streak calendar and milestones, achievements, specialty mastery stars, missions, Daily Case stats | Implemented in this change |
 | 3 | Leaderboards, profiles, friends, private groups | Not started |
 | 4 | Library spoiler pass, admin gamification tools, mobile bottom nav, broader polish | Not started |
 
@@ -112,11 +112,22 @@ No new environment variables.
 ## Tests
 
 ```bash
-npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scripts/verify-clinical-score.mts
+npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scripts/verify-clinical-score.mts scripts/verify-phase2.mts
 ```
 
 `scripts/verify-xp-db.mts` checks the ledger against `DATABASE_URL` after the migration is applied.
 
 ## Later phases
 
-Phase 2 adds achievement definitions, mission templates, five-star specialty mastery, the specialty journey page, streak milestones, and the Daily Case distribution chart. Phase 3 adds optional leaderboards, public profiles, friend challenges, and private groups, with private defaults and no chat. Phase 4 reviews public case text for diagnosis spoilers, extends the admin tools, and adds mobile bottom navigation. Cases stay open at every level. Guests keep the free cases.
+## Phase 2
+
+- The dashboard shows a seven-day UTC activity calendar. A streak of 3, 7, 14, 30, 60, 100, or 365 days shows an encouraging note on the day it is reached. Ending a streak does not remove XP or an achievement already stored.
+- Achievements are defined in `lib/achievements.ts` and stored in `AchievementUnlock`. The unique `(userId, achievementId)` key blocks a second award. Locked badges stay visible with progress. Specialty badges are created from the current case library.
+- `/journey` is the specialty journey and rank roadmap. Mastery stars use unique completions and the mean best score: 20%, 40%, then 60% at 70% average, 80% at 80% average, and every case at 90% average. Cases stay unlocked.
+- `/achievements` lists every badge with category filters.
+- Three daily and three weekly missions are chosen from activity the learner can still do. Guided-reasoning missions are omitted because cases do not ask discrete reasoning questions. A finished library does not receive a “new cases” mission. Mission XP uses `mission:{period}:{date}:{id}` and does not count toward the existing 3-activity weekly goal.
+- The Daily Case card adds solved/played totals, win rate, guess distribution, recent results, both streaks, and the time until the next UTC puzzle. Shared text still omits the diagnosis. Puzzles have no difficulty field, so none is shown.
+
+Migration `prisma/migrations/20261213023000_phase2_achievements` creates `AchievementUnlock`. Apply with `npm run db:deploy`. No new environment variables.
+
+Phase 3 adds optional leaderboards, public profiles, friend challenges, and private groups, with private defaults and no chat. Phase 4 reviews public case text for diagnosis spoilers, extends the admin tools, and adds mobile bottom navigation. Cases stay open at every level. Guests keep the free cases.

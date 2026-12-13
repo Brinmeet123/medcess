@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { logoutUser } from '@/lib/clientLogout'
 import { useState } from 'react'
@@ -11,14 +12,25 @@ import NavbarXpChip from '@/components/NavbarXpChip'
 import ThemeToggle from '@/components/ThemeToggle'
 
 const navLinks = [
-  { href: '/', label: 'Home', home: true },
-  { href: '/scenarios', label: 'Cases', home: false },
-  { href: '/vocab', label: 'Vocab', home: false },
-  { href: '/about', label: 'About', home: false },
+  { href: '/scenarios', label: 'Cases' },
+  { href: '/vocab', label: 'Vocab' },
+  { href: '/achievements', label: 'Achievements' },
+  { href: '/about', label: 'About' },
 ] as const
+
+function isNavActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
+
+function navClass(pathname: string, href: string): string {
+  return isNavActive(pathname, href)
+    ? 'medcess-nav-link bg-primary-50 text-primary-800 dark:bg-medcess-dark-muted dark:text-primary-200'
+    : 'medcess-nav-link'
+}
 
 export default function Navbar() {
   const { data: session, status } = useSession()
+  const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
   const homeHref = session?.user ? '/dashboard' : '/'
 
@@ -33,8 +45,8 @@ export default function Navbar() {
           </div>
 
           <div className="hidden min-w-0 items-center space-x-1 md:flex">
-            {navLinks.map(({ href, label, home }) => (
-              <Link key={label} href={home ? homeHref : href} className="medcess-nav-link">
+            {navLinks.map(({ href, label }) => (
+              <Link key={label} href={href} className={navClass(pathname, href)}>
                 {label}
               </Link>
             ))}
@@ -91,11 +103,15 @@ export default function Navbar() {
             id="mobile-nav"
             className="md:hidden border-t border-slate-100 dark:border-[#14345C] py-3 space-y-1 pb-4 bg-white dark:bg-[#020817]"
           >
-            {navLinks.map(({ href, label, home }) => (
+            {navLinks.map(({ href, label }) => (
               <Link
                 key={label}
-                href={home ? homeHref : href}
-                className="block px-3 py-2.5 rounded-xl text-base font-medium text-medcess-navy hover:bg-primary-50 hover:text-primary-600 transition-colors"
+                href={href}
+                className={`block rounded-xl px-3 py-2.5 text-base font-medium transition-colors ${
+                  isNavActive(pathname, href)
+                    ? 'bg-primary-50 text-primary-800 dark:bg-medcess-dark-muted dark:text-primary-200'
+                    : 'text-medcess-navy hover:bg-primary-50 hover:text-primary-600 dark:text-slate-100 dark:hover:bg-medcess-dark-muted dark:hover:text-primary-200'
+                }`}
                 onClick={() => setMobileOpen(false)}
               >
                 {label}

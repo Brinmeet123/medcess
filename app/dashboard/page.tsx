@@ -6,8 +6,10 @@ import { prepareDailyCaseView } from '@/lib/dailyCase/actor'
 import { unavailableDailyCase } from '@/lib/dailyCase/project'
 import { utcDateKey } from '@/lib/calendar'
 import { loadDashboard } from '@/lib/dashboardData'
+import { loadEngagement, type EngagementView } from '@/lib/engagement'
 import { levelMeter, RANK_DISCLAIMER } from '@/lib/xp'
 import DailyCasePanel from '@/components/DailyCasePanel'
+import { FreshAchievements, MasteryStars, MilestoneNote, RecentAchievementLinks, StreakCalendar } from '@/components/EngagementPanels'
 import RankIcon from '@/components/RankIcon'
 
 function portraitUrl(value: string | null): string | null {
@@ -50,6 +52,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   if (!session?.user?.id) redirect('/login?callbackUrl=/dashboard')
 
   const params = await Promise.resolve(searchParams ?? {})
+  let engagement: EngagementView | null = null
+  try {
+    engagement = await loadEngagement(session.user.id)
+  } catch (error) {
+    console.error('dashboard engagement:', error)
+  }
   const data = await loadDashboard(session.user.id)
   if (!data) {
     return (
@@ -63,7 +71,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   }
 
   const portrait = portraitUrl(data.image)
-  const meter = levelMeter(data.lifetimeXp)
+  const meter = levelMeter(engagement?.lifetimeXp ?? data.lifetimeXp)
   const weeklyCompleted = Math.min(data.weeklyCount, data.weeklyGoal)
   const weeklyGoalMet = weeklyCompleted >= data.weeklyGoal
   const firstName = data.name.split(' ')[0]
@@ -128,7 +136,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           )}
           <p className="font-medium text-slate-500 dark:text-slate-400">{RANK_DISCLAIMER}</p>
         </div>
+        {engagement && <StreakCalendar calendar={engagement.calendar} />}
+        {engagement?.milestone ? <MilestoneNote days={engagement.milestone} /> : null}
       </section>
+      {engagement && <FreshAchievements items={engagement.fresh} />}
 
       <div className="mt-4">
         <DailyCasePanel
@@ -177,7 +188,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           hint="Verified correct diagnoses ÷ completed cases"
         />
         <Stat label="Total XP" value={data.lifetimeXp.toLocaleString()} />
-        <Stat label="Achievements" value={String(data.achievements)} />
+        <Link href="/achievements" className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
+          <Stat label="Achievements" value={String(engagement?.unlockedCount ?? data.achievements)} hint="Open the badge record" />
+        </Link>
         <Stat label="Current streak" value={String(data.streakCurrent)} />
         <Stat label="Longest streak" value={String(data.streakLongest)} />
       </section>
@@ -254,18 +267,23 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-medcess-dark-border dark:bg-medcess-dark-card">
           <div className="flex items-center justify-between gap-3">
             <h2 className="medcess-display text-lg text-slate-900 dark:text-white">Specialty progress</h2>
-            <Link href="/scenarios" className="text-sm font-bold text-primary-800 hover:underline dark:text-primary-200">
-              Browse cases
+            <Link href="/journey" className="text-sm font-bold text-primary-800 hover:underline dark:text-primary-200">
+              Specialty journey
             </Link>
           </div>
+          {engagement && <RecentAchievementLinks items={engagement.achievements} />}
           <ul className="mt-3 max-h-80 space-y-3 overflow-auto pr-1">
             {data.specialties.map((specialty) => {
               const percent = specialty.total === 0 ? 0 : Math.round((specialty.completed / specialty.total) * 100)
+              const stars = engagement?.specialties.find((item) => item.name === specialty.name)?.stars ?? 0
               return (
                 <li key={specialty.name}>
-                  <div className="flex justify-between gap-3 text-sm">
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">{specialty.name}</span>
-                    <span className="tabular-nums text-slate-500">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <Link href={`/journey?specialty=${encodeURIComponent(specialty.name)}`} className="font-semibold text-slate-800 hover:underline dark:text-slate-100">
+                      {specialty.name}
+                    </Link>
+                    <span className="flex items-center gap-2 tabular-nums text-slate-500">
+                      <MasteryStars stars={stars} />
                       {specialty.completed}/{specialty.total}
                     </span>
                   </div>

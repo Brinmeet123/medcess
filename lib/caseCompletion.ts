@@ -292,7 +292,14 @@ export async function completeOwnedAttempt(
 
   const savedAt = input.earnedAt ?? new Date()
   const grant = await awardNewCaseXp(tx, input.userId, input.scenarioId, utcDateKey(savedAt), savedAt)
-  const after = practiceProgress(beforeXp + grant.awardedNow)
+  let engagement: Awaited<ReturnType<typeof import('@/lib/engagement').syncEngagement>> | null = null
+  try {
+    const { syncEngagement } = await import('@/lib/engagement')
+    engagement = await syncEngagement(tx, input.userId, savedAt)
+  } catch (error) {
+    console.error('case engagement:', error)
+  }
+  const after = practiceProgress(engagement?.lifetimeXp ?? beforeXp + grant.awardedNow)
   const shown = normalizeClinicalScore(input.score, input.rubric)
   const star = starsFor(shown?.points ?? null, shown?.outOf ?? null)
   const context = await learningContext(tx, input.userId, scenario, { omitCaseDay: utcDateKey(savedAt) })
@@ -336,6 +343,24 @@ export async function completeOwnedAttempt(
         goal: XP_CONFIG.weeklyGoal,
         justCompleted: grant.weeklyJustCompleted,
       },
+      unlockedAchievements:
+        engagement?.fresh.map((item) => ({ id: item.id, title: item.title, rarity: item.rarity })) ?? [],
+      missions:
+        engagement?.missions.map((mission) => ({
+          id: mission.id,
+          description: mission.description,
+          progress: mission.progress,
+          target: mission.target,
+          xp: mission.xp,
+          complete: mission.complete,
+          justAwarded: mission.justAwarded,
+        })) ?? [],
+      specialty: context.specialty
+        ? {
+            ...context.specialty,
+            stars: engagement?.specialties.find((item) => item.name === context.specialty?.name)?.stars,
+          }
+        : null,
     }),
   }
 }
