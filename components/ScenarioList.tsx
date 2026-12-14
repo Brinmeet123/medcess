@@ -2,8 +2,9 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { useSession } from 'next-auth/react'
-import { Scenario, ScenarioDifficulty } from '@/data/scenarios'
+import type { ScenarioDifficulty } from '@/data/scenarios'
 import { SPECIALTY_FILTER_ALL, type SpecialtyFilterValue } from '@/data/specialties'
+import { sortLibraryCards, type LibrarySort, type PublicCaseCard } from '@/lib/caseCatalog'
 import { orderWithFreeCasesFirst } from '@/lib/caseAccess'
 import {
   readGuestScenarioProgress,
@@ -22,29 +23,34 @@ export type ScenarioProgressInfo = {
   lastOutOf?: 200 | null
 }
 
+type StatusFilter = 'all' | 'not_started' | 'in_progress' | 'completed' | 'recommended'
+
 type Props = {
-  scenarios: Scenario[]
+  scenarios: PublicCaseCard[]
   progressByScenario?: Record<string, ScenarioProgressInfo>
+  recommendedId?: string | null
 }
 
-function matchesSearch(scenario: Scenario, q: string): boolean {
+function matchesSearch(card: PublicCaseCard, q: string): boolean {
   if (!q.trim()) return true
   const n = q.trim().toLowerCase()
   return (
-    scenario.title.toLowerCase().includes(n) ||
-    scenario.description.toLowerCase().includes(n) ||
-    scenario.specialty.toLowerCase().includes(n) ||
-    (scenario.cardTeaser?.toLowerCase().includes(n) ?? false)
+    card.title.toLowerCase().includes(n) ||
+    card.presentation.toLowerCase().includes(n) ||
+    card.chiefComplaint.toLowerCase().includes(n) ||
+    card.specialty.toLowerCase().includes(n)
   )
 }
 
-export default function ScenarioList({ scenarios, progressByScenario = {} }: Props) {
+export default function ScenarioList({ scenarios, progressByScenario = {}, recommendedId = null }: Props) {
   const { status } = useSession()
   const isAuthenticated = status === 'authenticated'
   const sessionReady = status !== 'loading'
 
   const [selectedSpecialty, setSelectedSpecialty] = useState<SpecialtyFilterValue>(SPECIALTY_FILTER_ALL)
   const [selectedDifficulty, setSelectedDifficulty] = useState<ScenarioDifficulty | 'all'>('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [sortBy, setSortBy] = useState<LibrarySort>('added')
   const [searchQuery, setSearchQuery] = useState('')
 
   const [guestProgressMap, setGuestProgressMap] = useState<Record<string, ScenarioProgressInfo>>({})
@@ -68,19 +74,28 @@ export default function ScenarioList({ scenarios, progressByScenario = {} }: Pro
   }, [isAuthenticated, progressByScenario, guestProgressMap])
 
   const filteredScenarios = useMemo(() => {
-    return scenarios.filter((scenario) => {
+    const filtered = scenarios.filter((scenario) => {
       const specialtyMatch =
         selectedSpecialty === SPECIALTY_FILTER_ALL || scenario.specialty === selectedSpecialty
       const difficultyMatch = selectedDifficulty === 'all' || scenario.difficulty === selectedDifficulty
+      const status = mergedProgress[scenario.id]?.status ?? 'not_started'
+      const statusMatch = statusFilter === 'all' || statusFilter === 'recommended' || status === statusFilter
+      const recommendedMatch =
+        statusFilter !== 'recommended' ||
+        (recommendedId ? scenario.id === recommendedId : status === 'not_started' && scenario.difficulty === 'Beginner')
       const searchMatch = matchesSearch(scenario, searchQuery)
-      return specialtyMatch && difficultyMatch && searchMatch
+      return specialtyMatch && difficultyMatch && statusMatch && recommendedMatch && searchMatch
     })
-  }, [scenarios, selectedSpecialty, selectedDifficulty, searchQuery])
+    return sortLibraryCards(filtered, sortBy, mergedProgress, recommendedId)
+  }, [scenarios, selectedSpecialty, selectedDifficulty, statusFilter, sortBy, searchQuery, mergedProgress, recommendedId])
 
-  const { free: freeOrdered, locked: lockedOrdered } = useMemo(
-    () => orderWithFreeCasesFirst(filteredScenarios),
-    [filteredScenarios]
-  )
+  const { free: freeOrdered, locked: lockedOrdered } = useMemo(() => {
+    const split = orderWithFreeCasesFirst(filteredScenarios)
+    return {
+      free: sortLibraryCards(split.free, sortBy, mergedProgress, recommendedId),
+      locked: sortLibraryCards(split.locked, sortBy, mergedProgress, recommendedId),
+    }
+  }, [filteredScenarios, sortBy, mergedProgress, recommendedId])
 
   const showUnlockMessage =
     !isAuthenticated && freeOrdered.length > 0 && lockedOrdered.length > 0
@@ -135,6 +150,42 @@ export default function ScenarioList({ scenarios, progressByScenario = {} }: Pro
               </select>
             </div>
           </div>
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1">
+              <label htmlFor="case-status" className="mb-2 block text-sm font-bold text-primary-900 dark:text-primary-100">
+                Status
+              </label>
+              <select
+                id="case-status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                className="medcess-input"
+              >
+                <option value="all">All cases</option>
+                <option value="not_started">Not started</option>
+                <option value="in_progress">In progress</option>
+                <option value="completed">Completed</option>
+                <option value="recommended">Recommended cases</option>
+              </select>
+            </div>
+            <div className="flex-1">
+              <label htmlFor="case-sort" className="mb-2 block text-sm font-bold text-primary-900 dark:text-primary-100">
+                Sort
+              </label>
+              <select
+                id="case-sort"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as LibrarySort)}
+                className="medcess-input"
+              >
+                <option value="added">Recently added</option>
+                <option value="difficulty">Difficulty</option>
+                <option value="recommended">Recommended</option>
+                <option value="xp">Highest available XP</option>
+                <option value="completed">Previously completed</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <p className="text-sm text-gray-600">
@@ -153,7 +204,7 @@ export default function ScenarioList({ scenarios, progressByScenario = {} }: Pro
           {freeOrdered.map((scenario) => (
             <ScenarioCard
               key={scenario.id}
-              scenario={scenario}
+              card={scenario}
               progress={mergedProgress[scenario.id]}
               sessionReady={sessionReady}
               sessionStatus={status}
@@ -175,7 +226,7 @@ export default function ScenarioList({ scenarios, progressByScenario = {} }: Pro
           {lockedOrdered.map((scenario) => (
             <ScenarioCard
               key={scenario.id}
-              scenario={scenario}
+              card={scenario}
               progress={mergedProgress[scenario.id]}
               sessionReady={sessionReady}
               sessionStatus={status}

@@ -295,12 +295,17 @@ export function currentLevel(xp: XpFact[]): number {
 }
 
 /** Every achievement, locked or unlocked, from verified activity. Specialty badges follow the case library. */
-export function evaluateAchievements(facts: EngagementFacts): AchievementStatus[] {
+export function evaluateAchievements(
+  facts: EngagementFacts,
+  options?: { disabledIds?: readonly string[] }
+): AchievementStatus[] {
+  const disabled = new Set(options?.disabledIds ?? [])
   const level = currentLevel(facts.xp)
-  return [...STATIC_DEFINITIONS, ...specialtyDefinitions(facts)].map((definition) => {
+  return [...STATIC_DEFINITIONS, ...specialtyDefinitions(facts)].flatMap((definition) => {
     const progress = definition.progress(facts, level)
     const unlockedAt = progress >= definition.target ? definition.unlockedAt(facts, level) : null
-    return {
+    if (disabled.has(definition.id) && !unlockedAt) return []
+    return [{
       id: definition.id,
       title: definition.title,
       description: definition.description,
@@ -310,6 +315,6 @@ export function evaluateAchievements(facts: EngagementFacts): AchievementStatus[
       progress,
       target: definition.target,
       unlockedAt,
-    }
+    }]
   })
 }

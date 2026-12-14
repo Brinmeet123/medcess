@@ -56,7 +56,9 @@ export default async function Home({ searchParams }: HomeProps) {
         </div>
       </section>
 
-      <DailyCasePanel initialView={dailyView} />
+      <div id="daily-case" className="scroll-mt-20">
+        <DailyCasePanel initialView={dailyView} />
+      </div>
 
       <section className="py-12 px-4 sm:px-6 lg:px-8 bg-white dark:bg-[#020817]">
         <div className="max-w-6xl mx-auto">

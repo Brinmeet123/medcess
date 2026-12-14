@@ -177,6 +177,7 @@ export function assignMissions(input: {
   facts: EngagementFacts
   puzzleDates: string[]
   hasHardCases: boolean
+  disabledIds?: readonly string[]
 }): MissionTemplate[] {
   const day = windowFor('daily', input.now)
   const week = windowFor('weekly', input.now)
@@ -263,9 +264,37 @@ export function assignMissions(input: {
     })
   }
 
-  const daily = chooseMissions(dailyPool, `${input.userId}:${day.key}`, 3)
-  const weekly = chooseMissions(weeklyPool, `${input.userId}:${week.key}`, 3)
+  const blocked = new Set(input.disabledIds ?? [])
+  const daily = chooseMissions(
+    dailyPool.filter((mission) => !blocked.has(mission.id)),
+    `${input.userId}:${day.key}`,
+    3
+  )
+  const weekly = chooseMissions(
+    weeklyPool.filter((mission) => !blocked.has(mission.id)),
+    `${input.userId}:${week.key}`,
+    3
+  )
   return [...daily, ...weekly]
+}
+
+/** Stable mission templates an admin can turn off. Dynamic specialty missions use these ids as a prefix only when listed here. */
+export function missionTemplateIndex(): { id: string; period: MissionPeriod; description: string; xp: number }[] {
+  return [
+    { id: 'one-case', period: 'daily', description: 'Complete one clinical case.', xp: 15 },
+    { id: 'two-cases', period: 'daily', description: 'Complete two clinical cases.', xp: 25 },
+    { id: 'one-diagnosis', period: 'daily', description: 'Correctly diagnose one patient.', xp: 20 },
+    { id: 'score-80', period: 'daily', description: 'Earn at least 80% on a clinical case.', xp: 20 },
+    { id: 'score-90', period: 'daily', description: 'Earn at least 90% on a clinical case.', xp: 30 },
+    { id: 'daily-case', period: 'daily', description: "Solve today's Daily Case.", xp: 20 },
+    { id: 'three-diagnoses', period: 'weekly', description: 'Correctly diagnose three patients.', xp: 40 },
+    { id: 'three-specialties', period: 'weekly', description: 'Complete cases in three specialties.', xp: 30 },
+    { id: 'earn-xp', period: 'weekly', description: 'Earn 200 XP from cases and Daily Cases.', xp: 30 },
+    { id: 'unique-cases', period: 'weekly', description: 'Complete new cases.', xp: 10 },
+    { id: 'hard-cases', period: 'weekly', description: 'Complete two hard cases.', xp: 40 },
+    { id: 'daily-solves', period: 'weekly', description: 'Solve Daily Cases.', xp: 10 },
+    { id: 'personal-bests', period: 'weekly', description: 'Improve a personal best.', xp: 30 },
+  ]
 }
 
 export function missionBoard(input: {
@@ -274,6 +303,7 @@ export function missionBoard(input: {
   facts: EngagementFacts
   puzzleDates: string[]
   hasHardCases: boolean
+  disabledIds?: readonly string[]
 }): MissionProgress[] {
   return assignMissions(input).map((template) => {
     const window = windowFor(template.period, input.now)

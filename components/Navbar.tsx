@@ -3,20 +3,18 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { logoutUser } from '@/lib/clientLogout'
 import { useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import AIUsageHeaderIndicator from '@/components/AIUsageHeaderIndicator'
 import MedcessLogo from '@/components/MedcessLogo'
 import NavbarXpChip from '@/components/NavbarXpChip'
-import ThemeToggle from '@/components/ThemeToggle'
+import SettingsMenu from '@/components/SettingsMenu'
 
 const navLinks = [
   { href: '/scenarios', label: 'Cases' },
   { href: '/vocab', label: 'Vocab' },
   { href: '/achievements', label: 'Achievements' },
   { href: '/leaderboards', label: 'Leaderboards' },
-  { href: '/about', label: 'About' },
 ] as const
 
 function isNavActive(pathname: string, href: string): boolean {
@@ -30,7 +28,7 @@ function navClass(pathname: string, href: string): string {
 }
 
 export default function Navbar() {
-  const { data: session, status } = useSession()
+  const { data: session } = useSession()
   const pathname = usePathname() ?? ''
   const [mobileOpen, setMobileOpen] = useState(false)
   const homeHref = session?.user ? '/dashboard' : '/'
@@ -45,46 +43,19 @@ export default function Navbar() {
             <NavbarXpChip />
           </div>
 
-          <div className="hidden min-w-0 items-center space-x-1 md:flex">
+          <div className="hidden min-w-0 items-center gap-1 md:flex">
             {navLinks.map(({ href, label }) => (
               <Link key={label} href={href} className={navClass(pathname, href)}>
                 {label}
               </Link>
             ))}
 
-            <AIUsageHeaderIndicator className="flex mx-2 shrink-0" />
-            <ThemeToggle className="inline-flex mx-1" />
-
-            {status === 'loading' ? (
-              <span className="text-sm text-slate-400 px-2" aria-live="polite">
-                Loading
-              </span>
-            ) : session?.user ? (
-              <div className="flex items-center gap-3 pl-3 ml-1 border-l border-slate-200">
-                <Link
-                  href="/profile"
-                  className="text-sm font-medium text-primary-800 hover:text-primary-600 max-w-[140px] truncate transition-colors dark:text-primary-200"
-                >
-                  Profile
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void logoutUser()}
-                  className="text-sm font-medium text-slate-600 hover:text-medcess-navy transition-colors"
-                >
-                  Logout
-                </button>
-              </div>
-            ) : (
-              <Link href="/login" className="medcess-btn-primary ml-2 !px-4 !py-2 text-sm">
-                Sign in
-              </Link>
-            )}
+            <AIUsageHeaderIndicator className="mx-3 flex shrink-0" />
+            <SettingsMenu dismissed={mobileOpen} onOpen={() => setMobileOpen(false)} />
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 md:hidden">
-            <AIUsageHeaderIndicator className="hidden sm:flex shrink-0" />
-            <ThemeToggle compact />
+            <AIUsageHeaderIndicator className="mx-2 hidden shrink-0 sm:flex" />
             <button
               type="button"
               className="btn-press rounded-xl border border-primary-200 p-2 text-primary-900 hover:bg-primary-50 dark:border-primary-400/30 dark:text-primary-100 dark:hover:bg-primary-900"
@@ -95,6 +66,7 @@ export default function Navbar() {
             >
               {mobileOpen ? <X className="h-6 w-6" strokeWidth={2} /> : <Menu className="h-6 w-6" strokeWidth={2} />}
             </button>
+            <SettingsMenu dismissed={mobileOpen} onOpen={() => setMobileOpen(false)} />
           </div>
         </div>
 
@@ -120,37 +92,6 @@ export default function Navbar() {
             <div className="px-3 py-2 sm:hidden">
               <AIUsageHeaderIndicator className="shrink-0" />
             </div>
-            {status === 'loading' ? (
-              <p className="px-3 py-2 text-sm text-slate-400">Loading</p>
-            ) : session?.user ? (
-              <div className="pt-2 mt-2 border-t border-slate-100 space-y-1">
-                <Link
-                  href="/profile"
-                  className="block px-3 py-2 text-sm font-medium text-primary-800 dark:text-primary-200"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Profile
-                </Link>
-                <button
-                  type="button"
-                  className="w-full text-left px-3 py-2 text-sm font-medium text-slate-600"
-                  onClick={() => {
-                    setMobileOpen(false)
-                    void logoutUser()
-                  }}
-                >
-                  Logout
-                </button>
-              </div>
-            ) : (
-              <Link
-                href="/login"
-                className="medcess-btn-primary mx-3 mt-2 block text-center text-sm"
-                onClick={() => setMobileOpen(false)}
-              >
-                Sign in
-              </Link>
-            )}
           </div>
         )}
       </div>

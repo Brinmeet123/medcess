@@ -5,6 +5,7 @@ import HighlightProvider from './HighlightProvider'
 import Navbar from './Navbar'
 import Footer from './Footer'
 import MedcessLogo from './MedcessLogo'
+import MobileBottomNav from './MobileBottomNav'
 
 type Props = { children: React.ReactNode }
 
@@ -48,10 +49,13 @@ export default function SafeLayoutContent({ children }: Props) {
     <LayoutErrorBoundary>
       <HighlightProvider>
         <Navbar />
-        <main className="flex-grow">
+        <main className="flex-grow pb-20 md:pb-0">
           {children}
         </main>
-        <Footer />
+        <div className="pb-16 md:pb-0">
+          <Footer />
+        </div>
+        <MobileBottomNav />
       </HighlightProvider>
     </LayoutErrorBoundary>
   )

@@ -1,4 +1,5 @@
 import { scenarios } from '@/data/scenarios'
+import { scenarioForPlayer } from '@/lib/caseCatalog'
 import ScenarioPlayer from '@/components/ScenarioPlayer'
 import ScenarioAccessGate from '@/components/ScenarioAccessGate'
 import { notFound } from 'next/navigation'
@@ -35,7 +36,7 @@ export default async function ScenarioPage({ params }: Props) {
   return (
     <ScenarioAccessGate scenarioId={scenario.id}>
       <ScenarioPlayer
-        scenario={scenario}
+        scenario={scenarioForPlayer(scenario)}
         savedNotice={saved ? { xpGranted: saved.xpGranted, action: saved.action } : null}
       />
     </ScenarioAccessGate>

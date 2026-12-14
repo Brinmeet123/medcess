@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import AdminLinks from '@/components/admin/AdminLinks'
 import { isAdminUser } from '@/lib/ai/admin'
 import { listAdminUsageForDate } from '@/lib/ai/tokenUsage'
 import { prisma } from '@/lib/prisma'
@@ -33,6 +34,7 @@ export default async function AdminAIUsagePage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+      <AdminLinks current="/admin/ai-usage" />
       <p className="text-xs text-slate-500 mb-2">Admin · hidden</p>
       <h1 className="text-2xl font-bold text-slate-900 mb-1">AI usage (today)</h1>
       <p className="text-sm text-slate-600 mb-6">

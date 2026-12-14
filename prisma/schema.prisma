@@ -45,6 +45,30 @@ model User {
   friendshipsHigh     Friendship[]      @relation("FriendHigh")
   challengesSent      FriendChallenge[] @relation("ChallengeFrom")
   challengesReceived  FriendChallenge[] @relation("ChallengeTo")
+  adminAuditLogs      AdminAuditLog[]
+}
+
+/// One row of admin switches. Reward amounts stay in lib/xp.ts.
+model GamificationSetting {
+  id                     String   @id
+  disabledAchievementIds String[] @default([])
+  disabledMissionIds     String[] @default([])
+  updatedAt              DateTime @updatedAt
+}
+
+/// A reason is required for every admin change, including a manual XP adjustment.
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  adminId      String
+  action       String
+  targetUserId String?
+  reason       String
+  detail       Json?
+  createdAt    DateTime @default(now())
+  admin        User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([targetUserId])
 }
 
 /// One row per pair of users. Status is pending, accepted, or blocked.

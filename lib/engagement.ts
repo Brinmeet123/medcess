@@ -202,14 +202,30 @@ function toView(facts: EngagementFacts, achievements: AchievementStatus[], fresh
 }
 
 /** Awards finished missions, stores new achievements, and returns the current engagement view. */
+async function disabledGamification(db: Db): Promise<{ achievements: string[]; missions: string[] }> {
+  try {
+    const row = await db.gamificationSetting.findUnique({ where: { id: 'default' } })
+    return {
+      achievements: row?.disabledAchievementIds ?? [],
+      missions: row?.disabledMissionIds ?? [],
+    }
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code?: string }).code) : ''
+    if (code === 'P2021') return { achievements: [], missions: [] }
+    throw error
+  }
+}
+
 export async function syncEngagement(db: Db, userId: string, now: Date = new Date()): Promise<EngagementView> {
   const facts = await loadFacts(db, userId)
+  const disabled = await disabledGamification(db)
   const board = missionBoard({
     userId,
     now,
     facts,
     puzzleDates: DAILY_PUZZLES.map((puzzle) => puzzle.date),
     hasHardCases: scenarios.some((scenario) => scenario.difficulty === 'Advanced'),
+    disabledIds: disabled.missions,
   })
   const missions: MissionView[] = []
   for (const mission of board) {
@@ -232,7 +248,7 @@ export async function syncEngagement(db: Db, userId: string, now: Date = new Dat
     missions.push({ ...mission, justAwarded })
   }
 
-  const achievements = evaluateAchievements(facts)
+  const achievements = evaluateAchievements(facts, { disabledIds: disabled.achievements })
   const fresh: AchievementStatus[] = []
   for (const achievement of achievements) {
     if (!achievement.unlockedAt) continue

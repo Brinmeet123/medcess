@@ -1,12 +1,15 @@
 import Link from 'next/link'
-import { Scenario, ScenarioDifficulty } from '@/data/scenarios'
+import { Star } from 'lucide-react'
+import type { ScenarioDifficulty } from '@/data/scenarios'
+import type { PublicCaseCard } from '@/lib/caseCatalog'
 import type { ScenarioProgressInfo } from './ScenarioList'
 import { difficultyUiLabel } from '@/lib/scenarioUi'
 import { isGuestAccessible } from '@/lib/caseAccess'
 import { formatClinicalPoints } from '@/lib/clinicalScale'
+import { percentFromPoints, performanceStars } from '@/lib/performanceStars'
 
 type Props = {
-  scenario: Scenario
+  card: PublicCaseCard
   progress?: ScenarioProgressInfo
   /** When session is still loading, avoid showing signed-out-only lock chrome. */
   sessionReady: boolean
@@ -81,18 +84,36 @@ function LockIcon({ className }: { className?: string }) {
 const guestAccessPillClass =
   'inline-flex items-center gap-1.5 rounded-md border px-1.5 py-[3px] text-[11px] font-semibold leading-none'
 
+function Stars({ count }: { count: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`${count} of 3 performance stars`}>
+      {[1, 2, 3].map((star) => (
+        <Star
+          key={star}
+          className={`h-3.5 w-3.5 ${star <= count ? 'fill-primary-500 text-primary-600 dark:fill-primary-300 dark:text-primary-300' : 'text-slate-300 dark:text-slate-600'}`}
+          aria-hidden="true"
+        />
+      ))}
+    </span>
+  )
+}
+
 export default function ScenarioCard({
-  scenario,
+  card,
   progress,
   sessionReady,
   sessionStatus,
   isAuthenticated,
 }: Props) {
-  const guestOk = isGuestAccessible(scenario.id)
+  const guestOk = isGuestAccessible(card.id)
   const needsSignIn = sessionReady && !guestOk && !isAuthenticated
   const href = needsSignIn
-    ? `/login?callbackUrl=${encodeURIComponent(`/scenarios/${scenario.id}`)}`
-    : `/scenarios/${scenario.id}`
+    ? `/login?callbackUrl=${encodeURIComponent(`/scenarios/${card.id}`)}`
+    : `/scenarios/${card.id}`
+  const stars =
+    progress?.status === 'completed' && progress.bestScore != null
+      ? performanceStars(percentFromPoints(progress.bestScore, progress.bestOutOf ?? 200) ?? 0)
+      : null
 
   const showGuestAccessBadges = sessionStatus === 'unauthenticated'
 
@@ -117,7 +138,7 @@ export default function ScenarioCard({
   return (
     <Link
       href={href}
-      title={needsSignIn ? 'Sign in to unlock this case' : scenario.title}
+      title={needsSignIn ? 'Sign in to unlock this case' : card.title}
       className="group block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#020817]"
     >
       <div
@@ -149,34 +170,42 @@ export default function ScenarioCard({
         <div className={`p-6 pt-4 flex flex-col flex-grow min-h-0 ${needsSignIn ? 'opacity-90' : ''}`}>
           <div className="flex justify-between items-start mb-3 gap-2 pr-1">
             <div className="min-w-0 pr-2">
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-[#F8FAFC]">{scenario.title}</h3>
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-[#F8FAFC]">{card.title}</h3>
               {isAuthenticated && guestOk ? (
                 <p className="mt-0.5 text-xs font-normal text-slate-400 dark:text-[#94a3b8]">Starter Case</p>
               ) : null}
             </div>
             <div className="flex flex-col items-end gap-1 shrink-0">
               <span
-                className={`px-2 py-1 rounded-full text-xs font-semibold ${difficultyColors[scenario.difficulty]}`}
-                title={scenario.difficulty}
+                className={`px-2 py-1 rounded-full text-xs font-semibold ${difficultyColors[card.difficulty]}`}
+                title={card.difficulty}
               >
-                {difficultyUiLabel(scenario.difficulty)}
+                {difficultyUiLabel(card.difficulty)}
               </span>
               {statusBadge(progress)}
             </div>
           </div>
           <div className="mb-3">
-            <span className="text-sm text-primary-600 dark:text-primary-400 font-medium">{scenario.specialty}</span>
+            <span className="text-sm text-primary-600 dark:text-primary-400 font-medium">{card.specialty}</span>
             <span className="text-sm text-gray-500 dark:text-[#94a3b8] mx-2">•</span>
-            <span className="text-sm text-gray-500 dark:text-[#94a3b8]">{scenario.estimatedMinutes} min</span>
+            <span className="text-sm text-gray-500 dark:text-[#94a3b8]">{card.estimatedMinutes} min</span>
+            <span className="text-sm text-gray-500 dark:text-[#94a3b8] mx-2">•</span>
+            <span className="text-sm font-semibold text-primary-800 dark:text-primary-200">Up to {card.potentialXp} XP</span>
           </div>
-          <p className="text-gray-600 dark:text-[#CBD5E1] text-sm flex-grow mb-2">{scenario.description}</p>
-          <p className="text-sm text-slate-500 dark:text-[#94a3b8] italic mb-3 leading-snug">{scenario.cardTeaser}</p>
+          {card.presentation.startsWith(`${card.age ?? ''}-year-old patient`) || card.presentation.startsWith('Patient. ') ? null : (
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100 mb-1">
+              {card.age != null ? `${card.age}-year-old. ` : ''}
+              {card.chiefComplaint}
+            </p>
+          )}
+          <p className="text-gray-600 dark:text-[#CBD5E1] text-sm flex-grow mb-3">{card.presentation}</p>
           {progress &&
             (progress.bestScore != null || progress.lastAttemptScore != null) &&
             (progress.status === 'completed' || progress.status === 'in_progress') && (
-              <p className="text-xs text-slate-600 dark:text-[#CBD5E1] tabular-nums mb-4">
+              <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-[#CBD5E1] tabular-nums">
+                {stars != null && stars > 0 ? <Stars count={stars} /> : null}
                 {progress.bestScore != null && (
-                  <span>Best {formatClinicalPoints(progress.bestScore, progress.bestOutOf)}</span>
+                  <span>Personal best {formatClinicalPoints(progress.bestScore, progress.bestOutOf)}</span>
                 )}
                 {progress.lastAttemptScore != null && (
                   <span>

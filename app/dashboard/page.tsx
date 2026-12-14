@@ -141,7 +141,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       </section>
       {engagement && <FreshAchievements items={engagement.fresh} />}
 
-      <div className="mt-4">
+      <div id="daily-case" className="mt-4 scroll-mt-20">
         <DailyCasePanel
           embedded
           initialView={dailyView}

@@ -92,9 +92,6 @@ export default function DifferentialDiagnosisPanel({ diagnosisOptions, onComplet
                 />
                 <div className="flex-1">
                   <span className="font-medium">{option.name}</span>
-                  {option.isCorrect && (
-                    <span className="ml-2 text-xs text-green-600">(Correct answer)</span>
-                  )}
                 </div>
               </label>
             ))}

@@ -11,7 +11,7 @@ Ranks are fictional educational titles. They are not medical credentials.
 | 1 | XP rules, ledger, ranks, dashboard, case completion, historical backfill | Implemented in this change |
 | 2 | Streak calendar and milestones, achievements, specialty mastery stars, missions, Daily Case stats | Implemented in this change |
 | 3 | Leaderboards, profiles, friends | Implemented in this change |
-| 4 | Library spoiler pass, admin gamification tools, mobile bottom nav, broader polish | Not started |
+| 4 | Library spoiler pass, admin gamification tools, mobile bottom nav, broader polish | Implemented in this change |
 
 Days and weeks use UTC, the same calendar as the Daily Case (`lib/calendar.ts`).
 
@@ -112,7 +112,7 @@ No new environment variables.
 ## Tests
 
 ```bash
-npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scripts/verify-clinical-score.mts scripts/verify-phase2.mts scripts/verify-phase3.mts
+npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scripts/verify-clinical-score.mts scripts/verify-phase2.mts scripts/verify-phase3.mts scripts/verify-phase4.mts
 ```
 
 `scripts/verify-xp-db.mts` checks the ledger against `DATABASE_URL` after the migration is applied.
@@ -139,4 +139,12 @@ Migration `prisma/migrations/20261213023000_phase2_achievements` creates `Achiev
 
 Migration `prisma/migrations/20261213040000_phase3_community` adds the profile columns, `Friendship`, and `FriendChallenge`. `20261213043000_drop_groups` removes the unused group tables. Apply with `npm run db:deploy`. No new environment variables.
 
-Phase 4 reviews public case text for diagnosis spoilers, extends the admin tools, and adds mobile bottom navigation. Cases stay open at every level. Guests keep the free cases.
+## Phase 4
+
+- The case library sends a public card only: title or chief complaint, age, opening presentation, specialty, difficulty, duration, available XP, status, personal best, and performance stars. Diagnosis options, answer yields, teaching points, and debrief copy are not on that page. Filters cover all, not started, in progress, completed, and recommended cases. Sort covers recently added, difficulty, recommended, highest available XP, and previously completed. Free starter cases stay first.
+- Public title, description, teaser, and objectives are checked against the case's hidden answers and confirmatory-result phrasing. When a public field matches, the card uses the opening complaint instead. The original case text is not rewritten. `/admin/gamification` lists those fields for review.
+- The case player no longer receives the answer key. Correct-answer labels are removed from the differential list. Scoring still uses the full case on the server.
+- Mobile screens have a bottom bar: Home, Cases, Daily, Progress, and Profile. The bar is hidden while a case is open. Desktop navigation is unchanged. Daily jumps to the Daily Case on the dashboard, or the public home page for a guest.
+- `/admin/gamification` is limited to the existing admin check. It shows registered users, 1-day, 7-day, and 30-day activity, completions, average score, Daily Case participation, return rate, popular specialties, level counts, mission awards, and achievement counts. Administrators can record an XP adjustment with a required reason, make a public profile private, and enable or disable achievement and mission templates. Every change is an `AdminAuditLog` row. XP amounts and rank thresholds stay in `lib/xp.ts`. Group-name moderation is not included because groups were removed.
+
+Migration `prisma/migrations/20261214010000_phase4_admin` creates `GamificationSetting` and `AdminAuditLog`. Apply with `npm run db:deploy`. No new environment variables.
