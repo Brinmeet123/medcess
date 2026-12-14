@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { Check, Star } from 'lucide-react'
 import AchievementIcon, { rarityClass } from '@/components/AchievementIcon'
+import RewardConfetti from '@/components/RewardConfetti'
+import { celebrationConfetti } from '@/lib/rewardMotion'
 import DailyResetCountdown from '@/components/DailyResetCountdown'
 import type { AchievementStatus } from '@/lib/achievements'
 import type { EngagementView } from '@/lib/engagement'
@@ -36,8 +38,10 @@ export function MilestoneNote({ days }: { days: number }) {
 
 export function FreshAchievements({ items }: { items: AchievementStatus[] }) {
   if (items.length === 0) return null
+  const celebrate = celebrationConfetti({ leveledUp: false, rarities: items.map((item) => item.rarity) })
   return (
-    <section className="mt-4 rounded-2xl border border-primary-200 bg-white p-4 dark:border-primary-400/30 dark:bg-medcess-dark-card" aria-label="New achievements">
+    <section className="relative mt-4 overflow-hidden rounded-2xl border border-primary-200 bg-white p-4 dark:border-primary-400/30 dark:bg-medcess-dark-card" aria-label="New achievements">
+      {celebrate && <RewardConfetti />}
       <p className="text-xs font-bold uppercase tracking-wide text-primary-800 dark:text-primary-200">Achievement unlocked</p>
       <ul className="mt-3 space-y-2">
         {items.map((item) => (
@@ -64,7 +68,7 @@ export function MissionBoard({ missions }: { missions: EngagementView['missions'
           return (
             <li key={mission.activityKey} className="rounded-xl border border-slate-200 p-3 dark:border-medcess-dark-border">
               <div className="flex items-start justify-between gap-3">
-                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                <p className={`text-sm font-bold text-slate-900 dark:text-white ${mission.justAwarded ? 'motion-safe:animate-star-in' : ''}`}>
                   {mission.complete ? <Check className="mr-1 inline h-4 w-4 text-emerald-600" aria-hidden="true" /> : null}
                   {mission.description}
                 </p>

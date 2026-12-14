@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { AVATAR_CHOICES } from '@/lib/avatars'
 import CommunityNotice from '@/components/CommunityNotice'
+import PlayerMark from '@/components/PlayerMark'
 import { auth } from '@/lib/auth'
 import { saveProfile } from '@/lib/communityActions'
 import { profileForViewer } from '@/lib/communityStore'
@@ -26,7 +28,7 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       leaderboardOptIn: true,
       showJoinedAt: true,
       showAvatar: true,
-      friendRequests: true,
+      avatarId: true,
       featuredAchievementIds: true,
     },
   })
@@ -47,14 +49,16 @@ export default async function ProfilePage({ searchParams }: PageProps) {
       </p>
       <CommunityNotice error={params.error} saved={params.saved ? 'Profile saved.' : undefined} />
       <div className="mt-4 flex flex-wrap gap-3 text-sm font-bold">
-        <Link href="/friends" className="text-primary-800 hover:underline dark:text-primary-200">Friends and challenges</Link>
         <Link href={`/u/${user.username}`} className="text-primary-800 hover:underline dark:text-primary-200">Open public page</Link>
       </div>
 
       {preview.allowed && (
         <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-medcess-dark-border dark:bg-medcess-dark-card">
           <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Preview</p>
-          <h2 className="mt-1 text-xl font-black text-slate-900 dark:text-white">{preview.label}</h2>
+          <div className="mt-2 flex items-center gap-3">
+            <PlayerMark mark={preview.mark} size="md" label={`${preview.label} avatar`} />
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">{preview.label}</h2>
+          </div>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             Level {preview.level} · {preview.rank} · {preview.lifetimeXp.toLocaleString()} XP
           </p>
@@ -73,17 +77,9 @@ export default async function ProfilePage({ searchParams }: PageProps) {
         </label>
         <label className="block text-sm font-bold text-slate-800 dark:text-slate-100">
           Who can open your profile
-          <select name="visibility" defaultValue={user.profileVisibility} className={field}>
+          <select name="visibility" defaultValue={user.profileVisibility === 'public' ? 'public' : 'private'} className={field}>
             <option value="private">Only you</option>
-            <option value="friends">Friends</option>
             <option value="public">Anyone with your username</option>
-          </select>
-        </label>
-        <label className="block text-sm font-bold text-slate-800 dark:text-slate-100">
-          Friend requests
-          <select name="friendRequests" defaultValue={user.friendRequests} className={field}>
-            <option value="open">Allow requests by username</option>
-            <option value="off">Do not accept requests</option>
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -94,6 +90,24 @@ export default async function ProfilePage({ searchParams }: PageProps) {
           <input type="checkbox" name="showJoined" defaultChecked={user.showJoinedAt} />
           Show the date I joined
         </label>
+        <fieldset>
+          <legend className="text-sm font-bold text-slate-800 dark:text-slate-100">Avatar</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {AVATAR_CHOICES.map((choice) => {
+              const mark =
+                choice.id === 'initials'
+                  ? { kind: 'initials' as const, text: user.username.slice(0, 2).toUpperCase() }
+                  : { kind: 'icon' as const, id: choice.id }
+              return (
+                <label key={choice.id} className="flex items-center gap-2 rounded-xl border border-slate-200 px-2 py-2 text-sm text-slate-700 dark:border-medcess-dark-border dark:text-slate-200">
+                  <input type="radio" name="avatar" value={choice.id} defaultChecked={user.avatarId === choice.id} />
+                  <PlayerMark mark={mark} label={choice.label} />
+                  {choice.label}
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
         <label className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
           <input type="checkbox" name="showAvatar" defaultChecked={user.showAvatar} />
           Show my avatar to other people

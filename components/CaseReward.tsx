@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Check, Star } from 'lucide-react'
 import type { CaseRewardView } from '@/lib/caseReward'
+import { celebrationConfetti } from '@/lib/rewardMotion'
 import PracticeXpProgress from '@/components/PracticeXpProgress'
 import RankIcon from '@/components/RankIcon'
+import RewardConfetti from '@/components/RewardConfetti'
 
 type Props = {
   reward: CaseRewardView & { saveHref?: string }
@@ -38,6 +40,10 @@ function useCountUp(amount: number): number {
 
 export default function CaseReward({ reward, scenarioId }: Props) {
   const counted = useCountUp(reward.confirmed ? reward.awardedNow : reward.potential)
+  const celebrate = celebrationConfetti({
+    leveledUp: reward.leveledUp,
+    rarities: (reward.unlockedAchievements ?? []).map((item) => item.rarity),
+  })
   const starLabel =
     reward.stars == null
       ? null
@@ -49,15 +55,7 @@ export default function CaseReward({ reward, scenarioId }: Props) {
     <section aria-label="Case rewards" className="relative mb-6 space-y-4">
       {reward.leveledUp && reward.level != null && (
         <div className="relative overflow-hidden rounded-2xl border border-primary-300 bg-primary-800 px-4 py-4 text-white motion-safe:animate-fade-in dark:border-primary-400/40">
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center gap-3 motion-safe:opacity-100 motion-reduce:hidden" aria-hidden="true">
-            {Array.from({ length: 7 }, (_, index) => (
-              <span
-                key={index}
-                className="mt-1 h-2 w-2 rounded-sm bg-primary-200 motion-safe:animate-confetti-fall"
-                style={{ animationDelay: `${index * 70}ms` }}
-              />
-            ))}
-          </div>
+          {celebrate && <RewardConfetti />}
           <p className="medcess-display flex items-center gap-2 text-lg" role="status">
             <RankIcon level={reward.level} className="h-5 w-5" />
             Level {reward.level} · {reward.rank}
@@ -191,7 +189,8 @@ export default function CaseReward({ reward, scenarioId }: Props) {
       </div>
 
       {reward.unlockedAchievements && reward.unlockedAchievements.length > 0 && (
-        <div className="rounded-2xl border border-primary-200 bg-primary-50 p-4 motion-safe:animate-fade-in dark:border-primary-400/30 dark:bg-primary-900/30" role="status">
+        <div className="relative overflow-hidden rounded-2xl border border-primary-200 bg-primary-50 p-4 motion-safe:animate-fade-in dark:border-primary-400/30 dark:bg-primary-900/30" role="status">
+          {celebrate && !reward.leveledUp && <RewardConfetti />}
           <p className="text-xs font-bold uppercase tracking-wide text-primary-800 dark:text-primary-200">Achievement unlocked</p>
           <ul className="mt-2 space-y-1">
             {reward.unlockedAchievements.map((item) => (
@@ -210,7 +209,7 @@ export default function CaseReward({ reward, scenarioId }: Props) {
           <ul className="mt-2 space-y-2">
             {reward.missions.map((mission) => (
               <li key={mission.id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-slate-800 dark:text-slate-100">
+                <span className={`text-slate-800 dark:text-slate-100 ${mission.justAwarded ? 'motion-safe:animate-star-in' : ''}`}>
                   {mission.complete ? <Check className="mr-1 inline h-4 w-4 text-emerald-600" aria-hidden="true" /> : null}
                   {mission.description}
                 </span>

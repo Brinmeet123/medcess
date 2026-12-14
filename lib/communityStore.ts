@@ -1,38 +1,30 @@
-import { randomBytes, randomUUID } from 'crypto'
-import type { Prisma, PrismaClient } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { scenarios } from '@/data/scenarios'
 import { practiceProgress } from '@/lib/xp'
 import { normalizeClinicalScore } from '@/lib/clinicalScale'
 import { diagnosisCorrectFromRubric } from '@/lib/xpPlan'
+import { publicMark, normalizeAvatarId, type PublicMark } from '@/lib/avatars'
 import {
-  CHALLENGE_DAYS,
   FEATURED_LIMIT,
   LEADERBOARD_PAGE_SIZE,
   type LeaderboardBoard,
   type LeaderboardPeriod,
   canViewProfile,
   leaderboardPeriod,
-  makeCode,
-  pairIds,
   publicLabel,
   rankRows,
   validatePublicName,
-  visibleChallengeStatus,
 } from '@/lib/community'
-
-type Db = Prisma.TransactionClient | PrismaClient
 
 const publicUserSelect = {
   id: true,
   username: true,
   publicName: true,
   image: true,
+  avatarId: true,
   showAvatar: true,
   leaderboardOptIn: true,
   profileVisibility: true,
   showJoinedAt: true,
-  friendRequests: true,
   featuredAchievementIds: true,
   createdAt: true,
 } as const
@@ -44,58 +36,8 @@ export type PublicCard = {
   rank: string
   score: number
   rankPlace: number
-  avatarUrl: string | null
+  mark: PublicMark
   you: boolean
-}
-
-function safeAvatar(show: boolean, image: string | null): string | null {
-  if (!show || !image) return null
-  try {
-    const url = new URL(image)
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
-    return url.href
-  } catch {
-    return null
-  }
-}
-
-function newCode(length = 8): string {
-  return makeCode(randomBytes(length), length)
-}
-
-export async function recordChallengeProgress(
-  db: Db,
-  input: { userId: string; scenarioId: string; points: number; correct: boolean; now: Date }
-): Promise<void> {
-  const rows = await db.friendChallenge.findMany({
-    where: {
-      scenarioId: input.scenarioId,
-      status: { in: ['pending', 'active'] },
-      expiresAt: { gt: input.now },
-      OR: [{ challengerId: input.userId }, { opponentId: input.userId }],
-    },
-  })
-  for (const row of rows) {
-    const mine = row.challengerId === input.userId
-    const previous = mine ? row.challengerPoints : row.opponentPoints
-    const nextPoints = previous == null ? input.points : Math.max(previous, input.points)
-    const challengerPoints = mine ? nextPoints : row.challengerPoints
-    const opponentPoints = mine ? row.opponentPoints : nextPoints
-    const challengerCorrect = mine ? Boolean(row.challengerCorrect || input.correct) : row.challengerCorrect
-    const opponentCorrect = mine ? row.opponentCorrect : Boolean(row.opponentCorrect || input.correct)
-    const both = challengerPoints != null && opponentPoints != null && Boolean(row.opponentId)
-    await db.friendChallenge.update({
-      where: { id: row.id },
-      data: {
-        challengerPoints,
-        opponentPoints,
-        challengerCorrect,
-        opponentCorrect,
-        status: both ? 'completed' : row.status,
-        completedAt: both ? input.now : row.completedAt,
-      },
-    })
-  }
 }
 
 async function lifetimeByUser(ids: string[]): Promise<Map<string, number>> {
@@ -207,7 +149,7 @@ export async function loadLeaderboard(input: {
       rank: progress.rank,
       score: row.score,
       rankPlace: row.rank,
-      avatarUrl: safeAvatar(user.showAvatar, user.image),
+      mark: publicMark(user),
       you: user.id === input.viewerId,
     }
   })
@@ -237,12 +179,11 @@ export async function saveProfileSettings(
     leaderboardOptIn: boolean
     showJoinedAt: boolean
     showAvatar: boolean
-    friendRequests: string
+    avatarId: string
     featured: string[]
   }
 ): Promise<{ error?: string }> {
-  const visibility = input.visibility === 'public' || input.visibility === 'friends' ? input.visibility : 'private'
-  const friendRequests = input.friendRequests === 'off' ? 'off' : 'open'
+  const visibility = input.visibility === 'public' ? 'public' : 'private'
   const publicName = input.publicName.trim() ? validatePublicName(input.publicName) : null
   if (input.publicName.trim() && !publicName) {
     return { error: 'Use a public name with letters and numbers only. It is not your account name.' }
@@ -261,7 +202,7 @@ export async function saveProfileSettings(
       leaderboardOptIn: input.leaderboardOptIn,
       showJoinedAt: input.showJoinedAt,
       showAvatar: input.showAvatar,
-      friendRequests,
+      avatarId: normalizeAvatarId(input.avatarId),
       featuredAchievementIds: featured,
     },
   })
@@ -274,12 +215,10 @@ export async function profileForViewer(username: string, viewerId: string | null
     select: publicUserSelect,
   })
   if (!owner) return { missing: true as const }
-  const friends = viewerId ? await areFriends(viewerId, owner.id) : false
   const allowed = canViewProfile({
     visibility: owner.profileVisibility,
     viewerId,
     ownerId: owner.id,
-    friends,
   })
   if (!allowed) return { missing: false as const, allowed: false as const, username: owner.username }
   const lifetime = (await lifetimeByUser([owner.id])).get(owner.id) ?? 0
@@ -316,231 +255,9 @@ export async function profileForViewer(username: string, viewerId: string | null
     accuracy: completed === 0 ? null : Math.round((correct / completed) * 100),
     average,
     dailySolved: solves,
-    avatarUrl: safeAvatar(owner.showAvatar, owner.image),
+    mark: publicMark(owner),
     joinedAt: owner.showJoinedAt ? owner.createdAt : null,
     featured: owner.featuredAchievementIds,
     visibility: owner.profileVisibility,
   }
-}
-
-async function areFriends(a: string, b: string): Promise<boolean> {
-  if (a === b) return false
-  const pair = pairIds(a, b)
-  const row = await prisma.friendship.findUnique({ where: { userLowId_userHighId: pair } })
-  return row?.status === 'accepted'
-}
-
-export async function searchUsername(viewerId: string, raw: string) {
-  const username = raw.trim().toLowerCase()
-  if (!/^[a-z0-9_]{3,24}$/.test(username)) return { error: 'Enter a username.' as const }
-  const user = await prisma.user.findUnique({
-    where: { username },
-    select: { id: true, username: true, publicName: true, friendRequests: true },
-  })
-  if (!user || user.id === viewerId) return { error: user ? ('self' as const) : ('missing' as const) }
-  const pair = pairIds(viewerId, user.id)
-  const row = await prisma.friendship.findUnique({ where: { userLowId_userHighId: pair } })
-  if (row?.status === 'blocked') return { error: 'missing' as const }
-  return {
-    username: user.username,
-    label: publicLabel(user),
-    requests: user.friendRequests,
-    status: row?.status ?? 'none',
-    incoming: row?.status === 'pending' && row.addresseeId === viewerId,
-  }
-}
-
-export async function sendFriendRequest(viewerId: string, username: string): Promise<{ error?: string }> {
-  const found = await searchUsername(viewerId, username)
-  if ('error' in found) {
-    if (found.error === 'self') return { error: 'That is your username.' }
-    if (found.error === 'missing') return { error: 'No player with that username.' }
-    return { error: 'Enter a username.' }
-  }
-  if (found.status === 'accepted') return { error: 'You are already friends.' }
-  if (found.status === 'pending') return { error: found.incoming ? 'They already asked you.' : 'Request already sent.' }
-  if (found.requests === 'off') return { error: 'This person is not accepting friend requests.' }
-  const other = await prisma.user.findUnique({ where: { username: found.username }, select: { id: true } })
-  if (!other) return { error: 'No player with that username.' }
-  const pair = pairIds(viewerId, other.id)
-  await prisma.friendship.create({
-    data: {
-      id: randomUUID(),
-      ...pair,
-      requesterId: viewerId,
-      addresseeId: other.id,
-      status: 'pending',
-    },
-  })
-  return {}
-}
-
-export async function respondToFriend(viewerId: string, username: string, action: 'accept' | 'decline' | 'remove' | 'block') {
-  const other = await prisma.user.findUnique({ where: { username: username.toLowerCase() }, select: { id: true } })
-  if (!other || other.id === viewerId) return { error: 'That friend request is no longer available.' }
-  const pair = pairIds(viewerId, other.id)
-  const row = await prisma.friendship.findUnique({ where: { userLowId_userHighId: pair } })
-  if (!row) return { error: 'That friend request is no longer available.' }
-  if (action === 'block') {
-    await prisma.friendship.update({
-      where: { id: row.id },
-      data: { status: 'blocked', blockedById: viewerId },
-    })
-    return {}
-  }
-  if (row.status === 'blocked') return { error: 'That friend request is no longer available.' }
-  if (action === 'remove' || action === 'decline') {
-    await prisma.friendship.delete({ where: { id: row.id } })
-    return {}
-  }
-  if (row.status !== 'pending' || row.addresseeId !== viewerId) return { error: 'That friend request is no longer available.' }
-  await prisma.friendship.update({ where: { id: row.id }, data: { status: 'accepted' } })
-  return {}
-}
-
-export async function friendLists(viewerId: string) {
-  const rows = await prisma.friendship.findMany({
-    where: { OR: [{ userLowId: viewerId }, { userHighId: viewerId }] },
-    include: {
-      userLow: { select: { id: true, username: true, publicName: true } },
-      userHigh: { select: { id: true, username: true, publicName: true } },
-    },
-    orderBy: { updatedAt: 'desc' },
-  })
-  const mapRow = (row: (typeof rows)[number]) => {
-    const other = row.userLow.id === viewerId ? row.userHigh : row.userLow
-    return { username: other.username, label: publicLabel(other), status: row.status, incoming: row.addresseeId === viewerId }
-  }
-  const visible = rows.filter((row) => row.status !== 'blocked' || row.blockedById === viewerId)
-  return {
-    friends: visible.filter((row) => row.status === 'accepted').map(mapRow),
-    incoming: visible.filter((row) => row.status === 'pending' && row.addresseeId === viewerId).map(mapRow),
-    outgoing: visible.filter((row) => row.status === 'pending' && row.requesterId === viewerId).map(mapRow),
-    blocked: visible.filter((row) => row.status === 'blocked' && row.blockedById === viewerId).map(mapRow),
-  }
-}
-
-export async function createChallenge(viewerId: string, friendUsername: string, scenarioId: string, now = new Date()) {
-  const scenario = scenarios.find((item) => item.id === scenarioId)
-  if (!scenario) return { error: 'Choose a case.' }
-  const friend = await prisma.user.findUnique({ where: { username: friendUsername.toLowerCase() }, select: { id: true } })
-  if (!friend || !(await areFriends(viewerId, friend.id))) return { error: 'Challenge a friend from your list.' }
-  const existing = await prisma.friendChallenge.findFirst({
-    where: {
-      scenarioId,
-      status: { in: ['pending', 'active'] },
-      expiresAt: { gt: now },
-      OR: [
-        { challengerId: viewerId, opponentId: friend.id },
-        { challengerId: friend.id, opponentId: viewerId },
-      ],
-    },
-  })
-  if (existing) return { code: existing.code }
-  const expiresAt = new Date(now.getTime() + CHALLENGE_DAYS * 24 * 60 * 60 * 1000)
-  const created = await prisma.friendChallenge.create({
-    data: {
-      id: randomUUID(),
-      code: newCode(10),
-      challengerId: viewerId,
-      opponentId: friend.id,
-      scenarioId,
-      status: 'pending',
-      expiresAt,
-    },
-  })
-  return { code: created.code }
-}
-
-export async function acceptChallenge(viewerId: string, code: string, now = new Date()) {
-  const row = await prisma.friendChallenge.findUnique({ where: { code } })
-  if (!row) return { error: 'This challenge is not available.' }
-  if (row.challengerId === viewerId) return { code: row.code }
-  if (visibleChallengeStatus(row.status, row.expiresAt, now) === 'expired') return { error: 'This challenge has expired.' }
-  if (row.status === 'declined' || row.status === 'completed') return { error: 'This challenge is not available.' }
-  if (row.opponentId && row.opponentId !== viewerId) return { error: 'This challenge is not available.' }
-  if (row.opponentId && !(await areFriends(viewerId, row.challengerId)) && row.opponentId !== viewerId) {
-    return { error: 'This challenge is not available.' }
-  }
-  const both = row.challengerPoints != null && row.opponentPoints != null
-  await prisma.friendChallenge.update({
-    where: { id: row.id },
-    data: {
-      opponentId: viewerId,
-      status: both ? 'completed' : 'active',
-      completedAt: both ? now : null,
-    },
-  })
-  return { code: row.code }
-}
-
-export async function declineChallenge(viewerId: string, code: string) {
-  const row = await prisma.friendChallenge.findUnique({ where: { code } })
-  if (!row || row.opponentId !== viewerId || row.status === 'completed') return { error: 'This challenge is not available.' }
-  await prisma.friendChallenge.update({ where: { id: row.id }, data: { status: 'declined' } })
-  return {}
-}
-
-export async function challengeView(code: string, viewerId: string | null, now = new Date()) {
-  const row = await prisma.friendChallenge.findUnique({
-    where: { code },
-    include: {
-      challenger: { select: { id: true, username: true, publicName: true } },
-      opponent: { select: { id: true, username: true, publicName: true } },
-    },
-  })
-  if (!row) return null
-  const scenario = scenarios.find((item) => item.id === row.scenarioId)
-  const status = visibleChallengeStatus(row.status, row.expiresAt, now)
-  const revealed = status === 'completed'
-  const involved = viewerId === row.challengerId || viewerId === row.opponentId
-  return {
-    code: row.code,
-    status,
-    involved,
-    scenarioId: row.scenarioId,
-    title: scenario?.title ?? 'Clinical case',
-    chiefComplaint: scenario?.patientPersona.chiefComplaint ?? '',
-    specialty: scenario?.specialty ?? '',
-    difficulty: scenario?.difficulty ?? '',
-    challenger: publicLabel(row.challenger),
-    opponent: row.opponent ? publicLabel(row.opponent) : null,
-    youAreChallenger: viewerId === row.challengerId,
-    canAccept: Boolean(viewerId && viewerId !== row.challengerId && (row.opponentId == null || row.opponentId === viewerId) && (status === 'pending' || status === 'active')),
-    canDecline: viewerId === row.opponentId && status === 'pending',
-    scores: revealed
-      ? {
-          challengerPoints: row.challengerPoints,
-          opponentPoints: row.opponentPoints,
-          challengerCorrect: row.challengerCorrect,
-          opponentCorrect: row.opponentCorrect,
-        }
-      : null,
-    youFinished: involved && (viewerId === row.challengerId ? row.challengerPoints != null : row.opponentPoints != null),
-  }
-}
-
-export async function challengeHistory(viewerId: string, now = new Date()) {
-  const rows = await prisma.friendChallenge.findMany({
-    where: { OR: [{ challengerId: viewerId }, { opponentId: viewerId }] },
-    include: {
-      challenger: { select: { username: true, publicName: true } },
-      opponent: { select: { username: true, publicName: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 20,
-  })
-  return rows.map((row) => {
-    const scenario = scenarios.find((item) => item.id === row.scenarioId)
-    const status = visibleChallengeStatus(row.status, row.expiresAt, now)
-    return {
-      code: row.code,
-      title: scenario?.title ?? 'Clinical case',
-      status,
-      withLabel: publicLabel(row.challengerId === viewerId && row.opponent ? row.opponent : row.challenger),
-      revealed: status === 'completed',
-      yourPoints: row.challengerId === viewerId ? row.challengerPoints : row.opponentPoints,
-      theirPoints: row.challengerId === viewerId ? row.opponentPoints : row.challengerPoints,
-    }
-  })
 }

@@ -25,14 +25,14 @@ model User {
   xpRulesVersion Int @default(0)
   /// Public boards are opt-in. The account name is never used as the public label.
   leaderboardOptIn       Boolean  @default(false)
-  /// private, friends, or public. Other people see nothing until this changes.
+  /// private or public. Other people see nothing until this is public.
   profileVisibility      String   @default("private")
   showJoinedAt           Boolean  @default(false)
   showAvatar             Boolean  @default(false)
   /// Chosen name for other people. Empty means the public label is @username.
   publicName             String?
-  /// open or off. Off rejects new friend requests.
-  friendRequests         String   @default("open")
+  /// initials, pulse, book, compass, shield, or star. Shown publicly only when showAvatar is true.
+  avatarId               String   @default("initials")
   featuredAchievementIds String[] @default([])
 
   vocab               Vocab[]
@@ -41,10 +41,6 @@ model User {
   passwordResetTokens PasswordResetToken[]
   xpAwards            XpAward[]
   achievements        AchievementUnlock[]
-  friendshipsLow      Friendship[]      @relation("FriendLow")
-  friendshipsHigh     Friendship[]      @relation("FriendHigh")
-  challengesSent      FriendChallenge[] @relation("ChallengeFrom")
-  challengesReceived  FriendChallenge[] @relation("ChallengeTo")
   adminAuditLogs      AdminAuditLog[]
 }
 
@@ -69,48 +65,6 @@ model AdminAuditLog {
 
   @@index([createdAt])
   @@index([targetUserId])
-}
-
-/// One row per pair of users. Status is pending, accepted, or blocked.
-model Friendship {
-  id          String   @id @default(cuid())
-  userLowId   String
-  userHighId  String
-  requesterId String
-  addresseeId String
-  status      String
-  blockedById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  userLow     User     @relation("FriendLow", fields: [userLowId], references: [id], onDelete: Cascade)
-  userHigh    User     @relation("FriendHigh", fields: [userHighId], references: [id], onDelete: Cascade)
-
-  @@unique([userLowId, userHighId])
-  @@index([addresseeId, status])
-  @@index([requesterId, status])
-}
-
-/// A friend challenge compares verified scores after both people finish. It pays no XP.
-model FriendChallenge {
-  id                String    @id @default(cuid())
-  code              String    @unique
-  challengerId      String
-  opponentId        String?
-  scenarioId        String
-  status            String
-  challengerPoints  Int?
-  opponentPoints    Int?
-  challengerCorrect Boolean?
-  opponentCorrect   Boolean?
-  createdAt         DateTime  @default(now())
-  expiresAt         DateTime
-  completedAt       DateTime?
-  challenger        User      @relation("ChallengeFrom", fields: [challengerId], references: [id], onDelete: Cascade)
-  opponent          User?     @relation("ChallengeTo", fields: [opponentId], references: [id], onDelete: SetNull)
-
-  @@index([challengerId, status])
-  @@index([opponentId, status])
-  @@index([scenarioId, status])
 }
 
 /// One unlock per user and achievement. The unique key blocks a second award.

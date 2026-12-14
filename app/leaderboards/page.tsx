@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import PlayerMark from '@/components/PlayerMark'
 import { auth } from '@/lib/auth'
 import { parseBoard, parsePage, parsePeriod } from '@/lib/community'
 import { loadLeaderboard } from '@/lib/communityStore'
@@ -93,7 +94,8 @@ export default async function LeaderboardsPage({ searchParams }: PageProps) {
                 <tr key={row.username} className={row.you ? 'bg-primary-50 dark:bg-primary-900/40' : 'bg-white dark:bg-medcess-dark-card'}>
                   <td className="px-3 py-3 font-black tabular-nums text-slate-900 dark:text-white">{row.rankPlace}</td>
                   <td className="px-3 py-3">
-                    <Link href={`/u/${row.username}`} className="font-bold text-primary-800 hover:underline dark:text-primary-200">
+                    <Link href={`/u/${row.username}`} className="inline-flex items-center gap-2 font-bold text-primary-800 hover:underline dark:text-primary-200">
+                      <PlayerMark mark={row.mark} label="" />
                       {row.label}
                     </Link>
                     <p className="text-xs text-slate-500">@{row.username}</p>

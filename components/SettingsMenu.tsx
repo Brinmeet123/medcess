@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { Info, LogIn, LogOut, Moon, Settings, Sun, UserRound } from 'lucide-react'
+import { Compass, Info, LogIn, LogOut, Moon, Settings, Sun, UserRound } from 'lucide-react'
 import { useTheme } from '@/components/ThemeProvider'
 import { logoutUser } from '@/lib/clientLogout'
 
@@ -91,6 +91,12 @@ export default function SettingsMenu({ dismissed = false, onOpen }: Props) {
             <Link href="/profile" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
               <UserRound className="h-4 w-4 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
               Profile
+            </Link>
+          )}
+          {signedIn && (
+            <Link href="/journey" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+              <Compass className="h-4 w-4 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
+              Specialty journey
             </Link>
           )}
           <Link href="/about" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>

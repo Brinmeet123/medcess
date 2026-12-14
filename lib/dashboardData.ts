@@ -35,6 +35,7 @@ export type DashboardData = {
   username: string
   email: string
   image: string | null
+  avatarId: string
   subscribed: boolean
   vocabCount: number
   level: number
@@ -212,6 +213,7 @@ export async function loadDashboard(userId: string): Promise<DashboardData | nul
     username: user.username,
     email: user.email,
     image: user.image,
+    avatarId: user.avatarId,
     subscribed: user.subscribed,
     vocabCount: user._count.vocab,
     level: practice.level,

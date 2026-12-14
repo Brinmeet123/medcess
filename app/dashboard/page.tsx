@@ -8,30 +8,11 @@ import { utcDateKey } from '@/lib/calendar'
 import { loadDashboard } from '@/lib/dashboardData'
 import { loadEngagement, type EngagementView } from '@/lib/engagement'
 import { levelMeter, RANK_DISCLAIMER } from '@/lib/xp'
+import { ownerMark } from '@/lib/avatars'
 import DailyCasePanel from '@/components/DailyCasePanel'
 import { FreshAchievements, MasteryStars, MilestoneNote, RecentAchievementLinks, StreakCalendar } from '@/components/EngagementPanels'
+import PlayerMark from '@/components/PlayerMark'
 import RankIcon from '@/components/RankIcon'
-
-function portraitUrl(value: string | null): string | null {
-  if (!value) return null
-  try {
-    const url = new URL(value)
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
-    return url.href
-  } catch {
-    return null
-  }
-}
-
-function initials(name: string): string {
-  const letters = name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('')
-  return letters || 'M'
-}
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -70,7 +51,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     )
   }
 
-  const portrait = portraitUrl(data.image)
+  const portrait = ownerMark({ avatarId: data.avatarId, name: data.name, image: data.image })
   const meter = levelMeter(engagement?.lifetimeXp ?? data.lifetimeXp)
   const weeklyCompleted = Math.min(data.weeklyCount, data.weeklyGoal)
   const weeklyGoalMet = weeklyCompleted >= data.weeklyGoal
@@ -88,17 +69,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
       <section id="practice-progress" className="rounded-2xl border border-primary-200 bg-white p-4 shadow-sm dark:border-primary-400/25 dark:bg-medcess-dark-card sm:p-5">
         <div className="flex items-center gap-3">
-          {portrait ? (
-            <span
-              aria-hidden="true"
-              className="block h-12 w-12 shrink-0 rounded-xl bg-cover bg-center"
-              style={{ backgroundImage: `url(${JSON.stringify(portrait)})` }}
-            />
-          ) : (
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-800 text-sm font-black text-white">
-              {initials(data.name)}
-            </span>
-          )}
+          <PlayerMark mark={portrait} size="md" label="" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-primary-800 dark:text-primary-200">Welcome back, {firstName}</p>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">

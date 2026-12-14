@@ -4,6 +4,7 @@ import { scenarios } from '@/data/scenarios'
 import { auth } from '@/lib/auth'
 import { evaluateAchievements } from '@/lib/achievements'
 import { profileForViewer } from '@/lib/communityStore'
+import PlayerMark from '@/components/PlayerMark'
 import { RANK_DISCLAIMER } from '@/lib/xp'
 
 function achievementTitles(): Map<string, string> {
@@ -38,7 +39,10 @@ export default async function PublicProfilePage({ params }: PageProps) {
   return (
     <div className="mx-auto max-w-xl px-4 py-8">
       <p className="text-xs font-bold uppercase tracking-wide text-primary-800 dark:text-primary-200">Player</p>
-      <h1 className="medcess-display text-3xl text-slate-900 dark:text-white">{profile.label}</h1>
+      <div className="mt-2 flex items-center gap-3">
+        <PlayerMark mark={profile.mark} size="md" label={`${profile.label} avatar`} />
+        <h1 className="medcess-display text-3xl text-slate-900 dark:text-white">{profile.label}</h1>
+      </div>
       <p className="text-sm text-slate-500">@{profile.username}</p>
       <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
         Level {profile.level} · {profile.rank}

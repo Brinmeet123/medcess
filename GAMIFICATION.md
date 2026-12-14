@@ -10,8 +10,9 @@ Ranks are fictional educational titles. They are not medical credentials.
 |---|---|---|
 | 1 | XP rules, ledger, ranks, dashboard, case completion, historical backfill | Implemented in this change |
 | 2 | Streak calendar and milestones, achievements, specialty mastery stars, missions, Daily Case stats | Implemented in this change |
-| 3 | Leaderboards, profiles, friends | Implemented in this change |
+| 3 | Leaderboards and profiles. Friends were removed. | Implemented in this change |
 | 4 | Library spoiler pass, admin gamification tools, mobile bottom nav, broader polish | Implemented in this change |
+| 5 | Chosen avatars, reward motion for major achievements, loading states | Implemented in this change |
 
 Days and weeks use UTC, the same calendar as the Daily Case (`lib/calendar.ts`).
 
@@ -112,7 +113,7 @@ No new environment variables.
 ## Tests
 
 ```bash
-npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scripts/verify-clinical-score.mts scripts/verify-phase2.mts scripts/verify-phase3.mts scripts/verify-phase4.mts
+npx tsx --test scripts/verify-gamification.mts scripts/verify-daily-xp.mts scripts/verify-clinical-score.mts scripts/verify-phase2.mts scripts/verify-phase3.mts scripts/verify-phase4.mts scripts/verify-phase5.mts
 ```
 
 `scripts/verify-xp-db.mts` checks the ledger against `DATABASE_URL` after the migration is applied.
@@ -133,11 +134,10 @@ Migration `prisma/migrations/20261213023000_phase2_achievements` creates `Achiev
 ## Phase 3
 
 - Public leaderboards cover weekly XP, monthly XP, all-time XP, unique cases completed, and Daily Cases solved. A player appears only after opting in. The public label is the chosen public name, or `@username` when that name is empty. Account names and email addresses are not shown. Ties go to whoever reached the score first, then username. Lifetime XP is not reset when a week or month ends. Boards do not rank speed.
-- `/profile` sets the public name, visibility (`private`, `friends`, or `public`), leaderboard opt-in, avatar and join-date visibility, friend-request preference, and up to three featured achievements. The default is private and opted out. `/u/[username]` shows the profile only when the viewer is allowed.
-- Friends are found by username. Requests can be accepted, declined, removed, or blocked. A block hides that person from search.
-- A friend challenge points both people at an existing case. Scores and exact-diagnosis flags appear only after both finish. The challenge pays no XP. An open challenge expires after 14 days. The invite link is `/challenges/[code]`.
+- `/profile` sets the public name, visibility (`private` or `public`), leaderboard opt-in, avatar and join-date visibility, and up to three featured achievements. The default is private and opted out. `/u/[username]` shows the profile only when the viewer is allowed.
+- Friends, friend requests, and friend challenges are not part of the app.
 
-Migration `prisma/migrations/20261213040000_phase3_community` adds the profile columns, `Friendship`, and `FriendChallenge`. `20261213043000_drop_groups` removes the unused group tables. Apply with `npm run db:deploy`. No new environment variables.
+Migration `prisma/migrations/20261213040000_phase3_community` adds the profile columns. `20261213043000_drop_groups` removes the unused group tables. `20261214030000_drop_friends` removes `Friendship`, `FriendChallenge`, and the friend-request setting, and makes profiles that were visible only to friends private again. Apply with `npm run db:deploy`. No new environment variables.
 
 ## Phase 4
 
@@ -148,3 +148,12 @@ Migration `prisma/migrations/20261213040000_phase3_community` adds the profile c
 - `/admin/gamification` is limited to the existing admin check. It shows registered users, 1-day, 7-day, and 30-day activity, completions, average score, Daily Case participation, return rate, popular specialties, level counts, mission awards, and achievement counts. Administrators can record an XP adjustment with a required reason, make a public profile private, and enable or disable achievement and mission templates. Every change is an `AdminAuditLog` row. XP amounts and rank thresholds stay in `lib/xp.ts`. Group-name moderation is not included because groups were removed.
 
 Migration `prisma/migrations/20261214010000_phase4_admin` creates `GamificationSetting` and `AdminAuditLog`. Apply with `npm run db:deploy`. No new environment variables.
+
+## Phase 5
+
+- A player picks one avatar: initials, pulse, study, journey, shield, or star. Other people see it only when “Show my avatar” is on. A hidden avatar stays blank. Public marks use the username or the preset, never the account name or email. An existing https profile image is used only for the initials choice.
+- Confetti plays for a level change or an epic or legendary achievement. Ordinary case completions still count XP and reveal stars without confetti. A mission that just paid its reward gets a short check animation. The level bar eases forward. Reduced motion shows the final state immediately.
+- Dashboard, cases, achievements, journey, leaderboards, and profile show a loading skeleton. Specialty journey is in the settings menu.
+- Groups and friends stay removed.
+
+Migration `prisma/migrations/20261214020000_phase5_avatar` adds `User.avatarId`. Apply with `npm run db:deploy`. No new environment variables.

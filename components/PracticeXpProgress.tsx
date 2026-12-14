@@ -1,3 +1,6 @@
+'use client'
+
+import { useEffect, useState } from 'react'
 import { levelMeter, RANK_DISCLAIMER } from '@/lib/xp'
 import RankIcon from '@/components/RankIcon'
 
@@ -7,6 +10,17 @@ type Props = {
 
 export default function PracticeXpProgress({ lifetimeXp }: Props) {
   const meter = levelMeter(lifetimeXp)
+  const [width, setWidth] = useState(0)
+
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      setWidth(meter.percent)
+      return
+    }
+    const frame = requestAnimationFrame(() => setWidth(meter.percent))
+    return () => cancelAnimationFrame(frame)
+  }, [meter.percent])
 
   return (
     <div className="rounded-2xl bg-primary-50 p-4 ring-1 ring-inset ring-primary-200 dark:bg-primary-900/40 dark:ring-primary-800/60 sm:p-5">
@@ -42,7 +56,7 @@ export default function PracticeXpProgress({ lifetimeXp }: Props) {
       >
         <div
           className="h-full rounded-full bg-primary-600 motion-safe:transition-[width] motion-safe:duration-700 dark:bg-primary-400"
-          style={{ width: `${meter.percent}%` }}
+          style={{ width: `${width}%` }}
         />
       </div>
 
